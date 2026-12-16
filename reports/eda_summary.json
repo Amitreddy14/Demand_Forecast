@@ -1,0 +1,193 @@
+{
+  "demand_types": {
+    "series_share": {
+      "smooth": 0.477,
+      "intermittent": 0.351,
+      "erratic": 0.087,
+      "lumpy": 0.085
+    },
+    "volume_share": {
+      "erratic": 0.182,
+      "intermittent": 0.112,
+      "lumpy": 0.045,
+      "smooth": 0.661
+    },
+    "rule": "ADI >= 1.32 = intermittent timing; CV^2 >= 0.49 = variable size (Syntetos-Boylan)"
+  },
+  "pareto": {
+    "top_20pct_series_volume_share": 0.7083880517706588,
+    "bottom_50pct_series_volume_share": 0.08693400583734548
+  },
+  "volume_share": {
+    "category": {
+      "FOODS": 0.689,
+      "HOBBIES": 0.092,
+      "HOUSEHOLD": 0.22
+    },
+    "store": {
+      "CA_1": 0.117,
+      "CA_2": 0.087,
+      "CA_3": 0.17,
+      "CA_4": 0.063,
+      "TX_1": 0.085,
+      "TX_2": 0.11,
+      "TX_3": 0.093,
+      "WI_1": 0.078,
+      "WI_2": 0.099,
+      "WI_3": 0.098
+    }
+  },
+  "trend": {
+    "units_by_fiscal_year": {
+      "2011": 9631709,
+      "2012": 12112534,
+      "2013": 13366944,
+      "2014": 13065051,
+      "2015": 13883875,
+      "2016": 4761204
+    },
+    "growth_2012_to_2015": 0.14624033253487667
+  },
+  "events": {
+    "Christmas": {
+      "FOODS": 0.861,
+      "HOBBIES": 0.877,
+      "HOUSEHOLD": 0.906
+    },
+    "NBAFinalsStart": {
+      "FOODS": 1.084,
+      "HOBBIES": 1.043,
+      "HOUSEHOLD": 1.12
+    },
+    "OrthodoxChristmas": {
+      "FOODS": 1.106,
+      "HOBBIES": 0.964,
+      "HOUSEHOLD": 0.998
+    },
+    "SuperBowl": {
+      "FOODS": 1.101,
+      "HOBBIES": 1.068,
+      "HOUSEHOLD": 1.106
+    },
+    "Thanksgiving": {
+      "FOODS": 0.94,
+      "HOBBIES": 0.899,
+      "HOUSEHOLD": 0.945
+    },
+    "ValentinesDay": {
+      "FOODS": 1.041,
+      "HOBBIES": 1.011,
+      "HOUSEHOLD": 1.101
+    },
+    "PresidentsDay": {
+      "FOODS": 0.951,
+      "HOBBIES": 1.005,
+      "HOUSEHOLD": 1.096
+    },
+    "Halloween": {
+      "FOODS": 0.923,
+      "HOBBIES": 1.043,
+      "HOUSEHOLD": 0.972
+    },
+    "IndependenceDay": {
+      "FOODS": 1.075,
+      "HOBBIES": 0.971,
+      "HOUSEHOLD": 1.033
+    },
+    "NewYear": {
+      "FOODS": 0.968,
+      "HOBBIES": 0.945,
+      "HOUSEHOLD": 1.07
+    },
+    "MemorialDay": {
+      "FOODS": 0.93,
+      "HOBBIES": 1.012,
+      "HOUSEHOLD": 1.025
+    },
+    "Cinco De Mayo": {
+      "FOODS": 1.065,
+      "HOBBIES": 1.011,
+      "HOUSEHOLD": 0.996
+    }
+  },
+  "events_note": "Week total vs mean of the previous 4 weeks, averaged over years; Christmas week includes the store closure",
+  "snap_foods": {
+    "0": 0.942,
+    "1": 0.976,
+    "2": 0.984,
+    "3": 1.034,
+    "4": 1.057,
+    "5": 1.077,
+    "6": 1.06,
+    "7": 1.047
+  },
+  "promotions": {
+    "lift_by_mechanic": {
+      "TPR": {
+        "observed": 1.1412870092727496,
+        "true_demand": 1.1496488354720797,
+        "weeks": 231765
+      },
+      "display": {
+        "observed": 1.329816731251139,
+        "true_demand": 1.353881448113813,
+        "weeks": 61509
+      },
+      "feature": {
+        "observed": 1.746350216463482,
+        "true_demand": 1.8272966169333014,
+        "weeks": 62762
+      },
+      "feature_display": {
+        "observed": 2.272828795983509,
+        "true_demand": 2.4965580886473404,
+        "weeks": 29375
+      },
+      "multibuy": {
+        "observed": 1.2221272221891442,
+        "true_demand": 1.2338021730397157,
+        "weeks": 40314
+      }
+    },
+    "normal_weeks": 0.9421112150691594,
+    "tpr_lift_by_depth": {
+      "(0.09, 0.15]": 1.0935263118145124,
+      "(0.15, 0.2]": 1.1264921967889536,
+      "(0.2, 0.25]": 1.1372787713856163,
+      "(0.25, 0.3]": 1.2123581401443377,
+      "(0.3, 0.41]": 1.1699286612556274
+    },
+    "stockout_week_share": {
+      "recorded_promo": 0.13850918722756378,
+      "other": 0.08646072175792022
+    },
+    "lost_demand_share": {
+      "promo": 0.12330201417917981,
+      "other": 0.06859671598687249
+    }
+  },
+  "stock": {
+    "lost_demand_share_by_category": {
+      "FOODS": 0.0819,
+      "HOBBIES": 0.0675,
+      "HOUSEHOLD": 0.0683
+    },
+    "recorded_zero_stock_flags_true_stockout": 0.8979436206515602,
+    "true_stockout_weeks_with_recorded_zero_stock": 0.970082700248482
+  },
+  "autocorrelation_median": {
+    "1": 0.53,
+    "4": 0.399,
+    "8": 0.23,
+    "12": 0.135,
+    "13": 0.126,
+    "26": 0.039,
+    "52": 0.025
+  },
+  "launch": {
+    "series_launched_in_window": 19558,
+    "mean_units_week0_vs_week26": 0.6947325678526954,
+    "weeks_to_reach_80pct_of_week26": 1
+  },
+  "variance_explained_by_series_level": 0.5315769921398443
+}
