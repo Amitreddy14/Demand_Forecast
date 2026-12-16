@@ -1,0 +1,234 @@
+{
+  "config": {
+    "paths": {
+      "raw": "/home/claude/repo/data/raw",
+      "processed": "/home/claude/repo/data/processed",
+      "reports": "/home/claude/repo/reports"
+    },
+    "promo": {
+      "regular_price_window_weeks": 8,
+      "thresholds": [
+        0.05,
+        0.1,
+        0.15
+      ],
+      "primary_threshold": 0.1,
+      "max_promo_weeks": 8,
+      "bounce_back_share": 0.5
+    },
+    "stockout": {
+      "rate_window_days": 56,
+      "min_history_days": 14,
+      "method": "empirical",
+      "p_threshold": 0.001,
+      "max_stockout_run_days": 56,
+      "closure_share_of_median": 0.1,
+      "mostly_out_days": 4
+    }
+  },
+  "row_counts": {
+    "category": 3,
+    "department": 7,
+    "product": 3049,
+    "region": 3,
+    "store": 10,
+    "calendar_day": 1969,
+    "calendar_week": 282,
+    "calendar_event": 167,
+    "benefit_day": 1950,
+    "price": 6841121,
+    "promotion": 3227,
+    "promotion_item": 9686,
+    "stock_status": 7423647,
+    "weekly_sales": 6719161,
+    "weekly_panel": 6719161
+  },
+  "panel": {
+    "series": 30490,
+    "weeks": 277,
+    "first_week": 11101,
+    "last_full_week": 11616,
+    "rows_full_weeks": 6688671,
+    "zero_sales_week_share": 0.23904225518043867,
+    "columns": [
+      "sku_id",
+      "store_id",
+      "dept_id",
+      "category_id",
+      "region_id",
+      "week_id",
+      "units_sold",
+      "days_in_week_data",
+      "listed_days",
+      "open_listed_days",
+      "stockout_days",
+      "inactive_days",
+      "sell_price",
+      "regular_price",
+      "discount_depth",
+      "is_promo_t05",
+      "is_promo_t10",
+      "is_promo_t15",
+      "stock_status_week",
+      "is_censored",
+      "demand_units",
+      "demand_source",
+      "pair_launch_week_id",
+      "weeks_since_launch",
+      "week_start",
+      "fiscal_year",
+      "fiscal_week",
+      "is_partial_week",
+      "chain_closed_days",
+      "n_events",
+      "has_sporting_event",
+      "has_cultural_event",
+      "has_national_event",
+      "has_religious_event",
+      "event_names",
+      "snap_days"
+    ]
+  },
+  "stock_status_week_share": {
+    "in_stock": 0.8266,
+    "inactive": 0.1169,
+    "mostly_out": 0.0425,
+    "partial_stockout": 0.014
+  },
+  "stockout": {
+    "zero_runs_examined": 6613508,
+    "zero_runs_without_enough_history": 83264,
+    "flagged_runs": 119256,
+    "flagged_run_length_days_quantiles": [
+      4.0,
+      12.0,
+      37.0
+    ],
+    "likely_stockout_days": 1973829,
+    "inactive_days": 5449818,
+    "censored_week_share_by_category": {
+      "FOODS": 0.1942,
+      "HOBBIES": 0.1386,
+      "HOUSEHOLD": 0.1643
+    }
+  },
+  "promotion": {
+    "t05": {
+      "promo_week_share": 0.0036249353571135433,
+      "promo_weeks": 24246,
+      "sku_stores_with_any_promo": 5747,
+      "runs": {
+        "too_long": 151,
+        "no_bounce_back": 13991,
+        "accepted": 10547
+      },
+      "median_depth_in_promo_weeks": 0.20712652802467346,
+      "uplift": {
+        "sku_stores_compared": 5272,
+        "median_ratio": 0.7817390099347632,
+        "share_with_lift": 0.37708649468892264
+      },
+      "promo_week_share_by_category": {
+        "FOODS": 0.0058,
+        "HOBBIES": 0.0012,
+        "HOUSEHOLD": 0.002
+      }
+    },
+    "t10": {
+      "promo_week_share": 0.0030956822364263392,
+      "promo_weeks": 20706,
+      "sku_stores_with_any_promo": 5229,
+      "runs": {
+        "too_long": 18,
+        "no_bounce_back": 7182,
+        "accepted": 9686
+      },
+      "median_depth_in_promo_weeks": 0.25149697065353394,
+      "uplift": {
+        "sku_stores_compared": 4779,
+        "median_ratio": 0.7758620689655172,
+        "share_with_lift": 0.3812513078049801
+      },
+      "promo_week_share_by_category": {
+        "FOODS": 0.0049,
+        "HOBBIES": 0.0011,
+        "HOUSEHOLD": 0.0018
+      }
+    },
+    "t15": {
+      "promo_week_share": 0.0024278365612540966,
+      "promo_weeks": 16239,
+      "sku_stores_with_any_promo": 4492,
+      "runs": {
+        "too_long": 2,
+        "no_bounce_back": 3319,
+        "accepted": 8368
+      },
+      "median_depth_in_promo_weeks": 0.3055555820465088,
+      "uplift": {
+        "sku_stores_compared": 4091,
+        "median_ratio": 0.7763546798029556,
+        "share_with_lift": 0.3827914935223662
+      },
+      "promo_week_share_by_category": {
+        "FOODS": 0.0038,
+        "HOBBIES": 0.0008,
+        "HOUSEHOLD": 0.0015
+      }
+    },
+    "lift_vs_trailing_4wk_baseline": {
+      "promo_weeks": {
+        "rows": 19285,
+        "lift": 0.9689588716461804
+      },
+      "week_before": {
+        "rows": 8174,
+        "lift": 0.8534062341964658
+      },
+      "week_after": {
+        "rows": 9201,
+        "lift": 1.0463384322970923
+      },
+      "control_non_promo": {
+        "rows": 5810928,
+        "lift": 0.9942874738108936
+      }
+    },
+    "events_at_primary_threshold": {
+      "threshold": 0.1,
+      "n_promotions": 3227,
+      "median_sku_stores_per_promotion": 2.0,
+      "share_promotions_covering_multiple_skus": 0.4951967771924388,
+      "share_promotions_covering_multiple_stores": 0.41586612953207314
+    }
+  },
+  "weekday_weights": {
+    "FOODS": {
+      "Friday": 0.9870539199108613,
+      "Monday": 0.9651521506098054,
+      "Saturday": 1.1911359098763117,
+      "Sunday": 1.2031286219693613,
+      "Thursday": 0.883334682330892,
+      "Tuesday": 0.8918195461295637,
+      "Wednesday": 0.8783751691732044
+    },
+    "HOBBIES": {
+      "Friday": 1.0369885533595606,
+      "Monday": 0.9308766394069701,
+      "Saturday": 1.2279305715048334,
+      "Sunday": 1.114294675160118,
+      "Thursday": 0.8993913174095014,
+      "Tuesday": 0.8906271765595855,
+      "Wednesday": 0.8998910665994312
+    },
+    "HOUSEHOLD": {
+      "Friday": 1.0093728664867743,
+      "Monday": 0.943180878525528,
+      "Saturday": 1.2602177647052113,
+      "Sunday": 1.2180582875018007,
+      "Thursday": 0.8593707349373568,
+      "Tuesday": 0.8602798416420766,
+      "Wednesday": 0.8495196262012521
+    }
+  }
+}

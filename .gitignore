@@ -19,3 +19,10 @@ mlruns/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Packaging
+*.egg-info/
+build.log
+
+# Files waiting to be deleted
+_to_delete/
