@@ -156,7 +156,7 @@ def build_chain(cfg: SyntheticConfig | None = None, bcfg: BuildConfig | None = N
     panel["true_promo_scope"] = pd.Categorical.from_codes(
         np.where(te >= 0, pd.Categorical(ev["scope"], categories=["chain", "region", "store"]).codes[np.maximum(te, 0)], -1),
         categories=["chain", "region", "store"])
-    panel["true_demand_multiplier"] = M[s_i, w_i].round(3).astype(np.float32)
+    panel["true_demand_multiplier"] = M[s_i, w_i]          # full precision: tiny effects stay visible
     panel["true_lost_units"] = (out["demand"] - out["sold"])[s_i, w_i].astype(np.int32)
     panel["true_stockout_days"] = out["stockout_days"][s_i, w_i].astype(np.int8)
     panel["true_on_hand_end"] = out["on_hand_end"][s_i, w_i]

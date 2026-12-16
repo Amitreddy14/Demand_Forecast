@@ -1,0 +1,39 @@
+id,dimension,table,rule,status,measured,action
+R01,completeness,calendar,"Dates are continuous, one row per day",PASS,"1,969 days, 0 gaps",
+R02,consistency,calendar,Weekday name matches the date,PASS,all match,
+R03,validity,calendar,Every retail week (except the file's final week) has 7 days and starts on Saturday,PASS,"282 weeks, 0 short; final week 11621 has 2 days (no sales data); starts Saturday: True",
+R04,consistency,calendar,Week ids increase with the date,PASS,True,
+R05,uniqueness,sales,One row per SKU-store series,PASS,"30,490 series",
+R06,validity,sales,Daily units are whole numbers ≥ 0,PASS,"min 0, max 763",
+R07,consistency,sales,Series id = item + store; item belongs to its dept and category,PASS,ids and hierarchy consistent,
+R08,uniqueness,prices,"One price per store, item and week",PASS,"6,841,121 rows",
+R09,validity,prices,Prices are positive,PASS,"min 0.01, max 107.32",
+R10,plausibility,prices,Week-to-week price changes stay within ×0.5–×2,WARN,"4,033 changes outside range (0.0590% of changes); 1,466 are one-week blips that return","Kept as recorded; regular price uses an 8-week max, so a one-week blip does not move it"
+R16,plausibility,prices,Price stays above 25% of the product-store's median price,WARN,603 rows (0.0088%) in 201 product-stores,"Likely entry errors or clearance; kept, but flagged for the price features (cap discount depth at 50% when building features)"
+R11,integrity,sales ↔ prices,Every series has prices and every price has a series,PASS,"0 series without prices, 0 prices without series",
+R12,integrity,sales ↔ prices,No sales on days without a price (product not listed),PASS,0 day-rows,
+R13,completeness,prices,"Once listed, a product keeps a price every week",PASS,"0 series with gaps, 0 missing weeks",Gap weeks are not rows in the panel (product not on sale)
+R14,plausibility,sales,Daily units stay below 25× the series' average (and 20 units),WARN,"1,614 day-rows (0.00273%) in 789 series",Kept: bulk purchases are real demand; robust metrics and quantile loss limit their pull
+R15,plausibility,sales,No chain-wide near-zero sales days except known closures,PASS,5 near-zero chain days (Christmas Day ×5),"Flagged as store-closed days, never treated as stock-outs"
+P01,uniqueness,weekly_panel_final,"One row per SKU, store and week",PASS,"6,719,161 rows",
+P02,consistency,weekly_panel_final,"Every column is in the column contract (features, truth, labels)",PASS,"missing [], uncontracted []",
+P03,completeness,weekly_panel_final,No missing values outside the expected promotion and stock columns,PASS,unexpected nulls: none,
+P04,completeness,weekly_panel_final,Recorded promotions have a discount depth,WARN,"25,899 promo weeks without depth",Deliberate recording error; model treats depth as missing (not zero)
+P05,completeness,weekly_panel_final,Stock snapshots present,WARN,2.01% missing,Deliberate recording error; features must tolerate missing stock
+P06,validity,weekly_panel_final,Units are ≥ 0,PASS,True,
+P07,validity,weekly_panel_final,"Discount depth in [0, 1]",PASS,True,
+P08,validity,weekly_panel_final,Listed days ≤ days in week,PASS,True,
+P09,validity,weekly_panel_final,Stock-out days ≤ listed open days,PASS,True,
+P10,validity,weekly_panel_final,Stock on hand ≥ 0,PASS,True,
+P11,validity,weekly_panel_final,"Promo depth in [0, 0.5]",PASS,True,
+P12,consistency,weekly_panel_final,Observed sales ≤ true demand,PASS,True,
+P13,consistency,weekly_panel_final,Lost units = true demand − observed sales,PASS,True,
+P14,consistency,weekly_panel_final,Is_promo ⇔ promo_id present,PASS,True,
+P15,consistency,weekly_panel_final,Promo price ≤ shelf price,PASS,True,
+P16,consistency,weekly_panel_final,True multiplier > 1 in true promotion weeks,PASS,True,
+P17,consistency,weekly_panel_final,Demand equals real sales outside synthetic effects,PASS,True,
+P18,consistency,weekly_panel_final,Recorded promotion calendar matches what ran,WARN,99.01% of weeks agree,Deliberate calendar errors; evaluation reports both views
+P19,integrity,weekly_panel_final ↔ weekly_panel,Real M5 columns unchanged by synthetic layers,PASS,True,
+P20,completeness,weekly_panel_final,Each series is sorted and has no duplicate weeks,PASS,ordered,
+P21,completeness,weekly_panel_final,Only full weeks used for training and scoring,WARN,"30,490 rows in the 2-day final week",Flagged by is_partial_week; excluded from training and evaluation
+P22,plausibility,weekly_panel_final,Share of zero-sales weeks,WARN,25.2% of product-store weeks sell zero,"Intermittent demand: use scale-free metrics (WMAPE, MASE) and quantile loss, not MAPE"
