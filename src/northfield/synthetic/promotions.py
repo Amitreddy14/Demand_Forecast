@@ -52,13 +52,18 @@ def plan_events(item_listed_w: np.ndarray, stores_listing_w: np.ndarray, item_av
     mech_p = np.array([cfg.mechanic_mix[m] for m in MECHANICS])
     scope_p = np.array([cfg.scope_mix[s] for s in SCOPES])
     select_w = np.sqrt(item_avg + 0.1)
+    # Start weeks follow how many product-stores are on sale that week, so the share of
+    # promoted weeks stays stable as the assortment grows (found in EDA: uniform starts made
+    # early years twice as promotional as later ones).
+    week_weight = stores_listing_w.sum(0).astype(float)
 
     events, items = [], []
     filled = 0.0
     while filled < target:
         d = depts[rng.choice(len(depts), p=dept_p)]
         dur = int(rng.choice(4, p=cfg.duration_probs)) + 1
-        start = int(rng.integers(0, W - dur))
+        ww = week_weight[: W - dur]
+        start = int(rng.choice(W - dur, p=ww / ww.sum()))
         weeks = np.arange(start, start + dur)
         guard = np.r_[weeks, min(start + dur, W - 1)]               # keep the week after free for the dip
         rows = dept_rows[d]

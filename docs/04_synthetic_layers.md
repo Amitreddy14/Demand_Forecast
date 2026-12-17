@@ -1,6 +1,6 @@
 # 04 — Synthetic Promotion and Stock Layers
 
-Status: v2, 16 Dec 2026 — approved by mentor; built for all 10 stores
+Status: v3, 17 Dec 2026 — approved by mentor; built for all 10 stores; promotion start weeks now follow the assortment size (EDA fix)
 Build: `python scripts/build_synthetic.py` (about 70 seconds) · Settings: `src/northfield/synthetic/config.py`
 Numbers below: `reports/synthetic_realism.json`
 
@@ -11,12 +11,12 @@ Numbers below: `reports/synthetic_realism.json`
 - 20 synthetic columns are added, marked by `promo_source = "synthetic"` and `stock_source = "synthetic"`, in two groups:
   - **Recorded** — what a planner or model would see in a real retailer's systems, *including their errors*.
   - **Ground truth** (`demand_true` and every `true_*` column) — what really happened in the simulation. Used only to evaluate and audit (for example, how many lost sales the model recovers). **Never a model input.**
-- Two schema tables: `synthetic_promotion.parquet` (1,694 events) and `synthetic_promotion_item.parquet` (247,943 product-store rows).
+- Two schema tables: `synthetic_promotion.parquet` (1,592 events) and `synthetic_promotion_item.parquet` (239,683 product-store rows).
 
 ## 2. How the promotion layer works
 
-1. **Planned once for the chain**, like a real merchandising team: each event has a department, 3–40 products (median 21), 1–4 weeks, a mechanic, a depth and a **scope** — whole chain (60% of events), one state (29%) or one store (11%). 89% of events cover more than one store.
-2. **Mechanic mix:** price cut (TPR) 54%, feature (flyer) 16%, display 14%, multi-buy 8%, feature + display 8%. Discount depth 10–40% (median 22%).
+1. **Planned once for the chain**, like a real merchandising team: each event has a department, 3–40 products (median 22), 1–4 weeks, a mechanic, a depth and a **scope** — whole chain (62% of events), one state (28%) or one store (10%). 90% of events cover more than one store. Start weeks are drawn in proportion to how many product-stores are on sale that week, so the promoted share stays stable as the assortment grows (5.8–7.9% in every year).
+2. **Mechanic mix:** price cut (TPR) 55%, feature (flyer) 16%, display 14%, feature + display 8%, multi-buy 7%. Discount depth 10–40% (median 21%).
 3. **Lift** depends on mechanic, category, depth, product, store and event, plus weekly noise. Anchors are lifts measured on real promotion data (dunnhumby): price cut +33%, display +75%, feature +193%, feature + display +336%. Grocery responds fully, household at 75%, hobbies at 50%; 10% of products barely respond; lift fades in later weeks.
 4. **After-effects:** a post-promotion dip and small cannibalisation of non-promoted products in the same store and department.
 5. **Applied to real daily sales:** extra units added with random (Poisson) noise sized by the product's recent selling rate; dips remove units at random (binomial thinning).
@@ -36,18 +36,18 @@ Realistic errors: lead times of 1–3 weeks, 10% late deliveries, 8% short shipm
 
 | Measure | Synthetic | Reference | Verdict |
 |---|---|---|---|
-| Product-weeks on promotion (true / recorded) | 6.8% / 7.2% | Target 5–10% | ✅ |
-| Lift: price cut | 1.26× | 1.33× (real data) | ✅ |
-| Lift: display | 1.55× | 1.75× | ✅ |
-| Lift: feature | 2.47× | 2.93× | ✅ |
-| Lift: feature + display | 3.75× | 4.36× | ✅ |
-| Lift: multi-buy | 1.40× | 1.50× (assumption) | ✅ |
+| Product-weeks on promotion (true / recorded) | 6.8% / 7.2%; 5.8–7.9% in every year | Target 5–10%, stable over time | ✅ |
+| Lift: price cut | 1.28× | 1.33× (real data) | ✅ |
+| Lift: display | 1.59× | 1.75× | ✅ |
+| Lift: feature | 2.59× | 2.93× | ✅ |
+| Lift: feature + display | 3.47× | 4.36× | ✅ |
+| Lift: multi-buy | 1.34× | 1.50× (assumption) | ✅ |
 | Week after a promotion | 0.89× (dip) | Dip expected | ✅ |
-| Calendar errors (of 1,694 events) | 84 cancelled, 43 unrecorded, 71 shifted, 93 depth missing; 7,139 product-store non-executions | Deliberate | ✅ |
-| Recorded calendar agrees with truth | 99.0% of weeks | Mostly right, not perfect | ✅ |
+| Calendar errors (of 1,592 events) | 83 cancelled, 43 unrecorded, 65 shifted, 75 depth missing; 6,889 product-store non-executions | Deliberate | ✅ |
+| Recorded calendar agrees with truth | 98.9% of weeks | Mostly right, not perfect | ✅ |
 | Stock-out days (share of listed days) | 5.0% (4.8–5.3% by store) | Published retail rates around 5–10% | ✅ |
-| Weeks with a stock-out: promotion / other | 14.8% / 8.6% | Promotions run out more often | ✅ |
-| Units demanded that were sold (fill rate) | 92.2% (91.6–92.9% by store) | Typical 90–97% | ✅ |
+| Weeks with a stock-out: promotion / other | 15.1% / 8.6% | Promotions run out more often | ✅ |
+| Units demanded that were sold (fill rate) | 92.3% (91.7–92.8% by store) | Typical 90–97% | ✅ |
 | Stock snapshots wrong / missing | 7.0% / 2.0% | Deliberate | ✅ |
 
 Lifts sit below the anchors because household and hobbies respond less, lift fades in later weeks, and some products barely respond.

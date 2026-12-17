@@ -1,6 +1,6 @@
 # 05 — Data-Quality Report
 
-Status: v1, 16 Dec 2026 · Run: `python scripts/check_data_quality.py` (exits with an error if any check fails, so it can gate a rebuild or CI)
+Status: v1.1, 17 Dec 2026 (re-run after the synthetic promotion fix) · Run: `python scripts/check_data_quality.py` (exits with an error if any check fails, so it can gate a rebuild or CI)
 Results file: `reports/data_quality_checks.csv` · Code: `src/northfield/data/quality.py`, `src/northfield/data/columns.py`
 
 ## 1. Result
@@ -16,9 +16,9 @@ Status meanings: **PASS** = the data meets the rule. **WARN** = a known issue, m
 | R10 | Week-to-week price changes stay within ×0.5–×2 | 4,033 changes outside range (0.0590% of changes); 1,466 are one-week blips that return | Kept as recorded; regular price uses an 8-week max, so a one-week blip does not move it |
 | R16 | Price stays above 25% of the product-store's median price | 603 rows (0.0088%) in 201 product-stores | Likely entry errors or clearance; kept, but flagged for the price features (cap discount depth at 50% when building features) |
 | R14 | Daily units stay below 25× the series' average (and 20 units) | 1,614 day-rows (0.00273%) in 789 series | Kept: bulk purchases are real demand; robust metrics and quantile loss limit their pull |
-| P04 | Recorded promotions have a discount depth | 25,899 promo weeks without depth | Deliberate recording error; model treats depth as missing (not zero) |
+| P04 | Recorded promotions have a discount depth | 28,052 promo weeks without depth | Deliberate recording error; model treats depth as missing (not zero) |
 | P05 | Stock snapshots present | 2.01% missing | Deliberate recording error; features must tolerate missing stock |
-| P18 | Recorded promotion calendar matches what ran | 99.01% of weeks agree | Deliberate calendar errors; evaluation reports both views |
+| P18 | Recorded promotion calendar matches what ran | 98.94% of weeks agree | Deliberate calendar errors; evaluation reports both views |
 | P21 | Only full weeks used for training and scoring | 30,490 rows in the 2-day final week | Flagged by is_partial_week; excluded from training and evaluation |
 | P22 | Share of zero-sales weeks | 25.2% of product-store weeks sell zero | Intermittent demand: use scale-free metrics (WMAPE, MASE) and quantile loss, not MAPE |
 
@@ -52,7 +52,7 @@ Status meanings: **PASS** = the data meets the rule. **WARN** = a known issue, m
 | P01 | uniqueness | weekly_panel_final | One row per SKU, store and week | PASS | 6,719,161 rows |
 | P02 | consistency | weekly_panel_final | Every column is in the column contract (features, truth, labels) | PASS | missing [], uncontracted [] |
 | P03 | completeness | weekly_panel_final | No missing values outside the expected promotion and stock columns | PASS | unexpected nulls: none |
-| P04 | completeness | weekly_panel_final | Recorded promotions have a discount depth | WARN | 25,899 promo weeks without depth |
+| P04 | completeness | weekly_panel_final | Recorded promotions have a discount depth | WARN | 28,052 promo weeks without depth |
 | P05 | completeness | weekly_panel_final | Stock snapshots present | WARN | 2.01% missing |
 | P06 | validity | weekly_panel_final | Units are ≥ 0 | PASS | True |
 | P07 | validity | weekly_panel_final | Discount depth in [0, 1] | PASS | True |
@@ -66,7 +66,7 @@ Status meanings: **PASS** = the data meets the rule. **WARN** = a known issue, m
 | P15 | consistency | weekly_panel_final | Promo price ≤ shelf price | PASS | True |
 | P16 | consistency | weekly_panel_final | True multiplier > 1 in true promotion weeks | PASS | True |
 | P17 | consistency | weekly_panel_final | Demand equals real sales outside synthetic effects | PASS | True |
-| P18 | consistency | weekly_panel_final | Recorded promotion calendar matches what ran | WARN | 99.01% of weeks agree |
+| P18 | consistency | weekly_panel_final | Recorded promotion calendar matches what ran | WARN | 98.94% of weeks agree |
 | P19 | integrity | weekly_panel_final ↔ weekly_panel | Real M5 columns unchanged by synthetic layers | PASS | True |
 | P20 | completeness | weekly_panel_final | Each series is sorted and has no duplicate weeks | PASS | ordered |
 | P21 | completeness | weekly_panel_final | Only full weeks used for training and scoring | WARN | 30,490 rows in the 2-day final week |

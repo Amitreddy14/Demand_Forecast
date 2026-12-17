@@ -1,6 +1,6 @@
 """Exploratory data analysis on the final weekly panel.
 
-Usage:  python scripts/run_eda.py
+Usage:  python scripts/run_eda.py && python scripts/run_eda.py --part2
 Writes reports/eda_summary.json and reports/figures/*.png; numbers quoted in
 docs/06_eda_and_features.md come from here.
 
@@ -196,5 +196,194 @@ def main():
     print(json.dumps(out, indent=1, default=float))
 
 
+EXTRA_COLS = ["sku_id", "store_id", "dept_id", "category_id", "week_id", "week_start", "fiscal_year", "fiscal_week",
+              "is_partial_week", "units_sold", "sell_price", "is_promo", "true_is_promo", "true_promo_scope",
+              "true_demand_multiplier", "demand_true", "true_lost_units", "true_stockout_days", "listed_days"]
+
+
+def extra_analyses(out: dict) -> None:
+    """Part 2: stores, week-of-year seasonality, real price response, promotion timing, stock-outs.
+
+    Loads only the columns it needs, to keep memory low on 6.7M rows."""
+    p = pd.read_parquet(PROC / "weekly_panel_final.parquet", columns=EXTRA_COLS)
+    p = p[~p["is_partial_week"]].sort_values(["store_id", "sku_id", "week_id"]).reset_index(drop=True)
+    p["series"] = pd.factorize(p["store_id"].astype(str) + "|" + p["sku_id"].astype(str))[0]
+    store_colors = {"CA": "#185FA5", "TX": "#D85A30", "WI": "#1D9E75"}
+
+    # ---------- 11. stores and states: growth and mix (real sales) ----------
+    sy = p[p["fiscal_year"].between(2012, 2015)].groupby(["store_id", "fiscal_year"], observed=True)["units_sold"].sum().unstack()
+    idx = sy.div(sy[2012], axis=0) * 100
+    mix = p.groupby(["store_id", "category_id"], observed=True)["units_sold"].sum().unstack()
+    mix = mix.div(mix.sum(axis=1), axis=0)
+    wk_store = p.groupby(["week_start", "store_id"], observed=True)["units_sold"].sum().unstack()
+    out["stores"] = {
+        "growth_2012_to_2015_pct": (idx[2015] - 100).round(1).to_dict(),
+        "foods_share": mix["FOODS"].round(3).to_dict(),
+        "weekly_units_cv": (wk_store.std() / wk_store.mean()).round(3).to_dict(),
+    }
+    roll = wk_store.rolling(13, center=True).mean()
+    fig, ax = plt.subplots(figsize=(9, 3.8))
+    for st in roll.columns:
+        ax.plot(roll.index, roll[st] / 1000, lw=1.3, color=store_colors[st[:2]], alpha=0.95 if st in ("CA_2", "CA_3", "WI_2") else 0.45)
+        ax.text(roll.index[-8], roll[st].dropna().iloc[-1] / 1000, st, fontsize=8, color=store_colors[st[:2]], va="center")
+    ax.set_ylabel("Units per week (thousands, 13-week average)")
+    ax.set_title("Stores grow at different speeds (colour = state: CA blue, TX orange, WI green)", loc="left")
+    fig.tight_layout()
+    fig.savefig(FIG / "05_store_trends.png")
+    plt.close(fig)
+
+    # ---------- 12. week-of-year seasonality (real sales, full years) ----------
+    full = p[p["fiscal_year"].between(2012, 2015)]
+    wy = full.groupby(["fiscal_year", "fiscal_week", "category_id"], observed=True)["units_sold"].sum().reset_index()
+    wy["rel"] = wy["units_sold"] / wy.groupby(["fiscal_year", "category_id"], observed=True)["units_sold"].transform("mean")
+    season = wy.groupby(["fiscal_week", "category_id"], observed=True)["rel"].mean().unstack()
+    season = season.loc[season.index <= 52]
+    out["seasonality_week_of_year"] = {
+        c: {"peak_week": int(season[c].idxmax()), "peak": round(float(season[c].max()), 3),
+            "trough_week": int(season[c].idxmin()), "trough": round(float(season[c].min()), 3)} for c in season.columns}
+    out["seasonality_note"] = "Fiscal week 1 starts in late January/early February (Walmart fiscal year)"
+    fig, ax = plt.subplots(figsize=(9, 3.4))
+    for c in season.columns:
+        ax.plot(season.index, season[c], color=CAT_COLORS[c], lw=1.4, label=c.title())
+    ax.axhline(1, color="#888780", lw=0.8)
+    ax.set_xlabel("Fiscal week (week 1 ≈ early February)")
+    ax.set_ylabel("× average week")
+    ax.set_title("Yearly pattern: average of 2012–2015, by category (real M5 sales)", loc="left")
+    ax.legend(frameon=False, ncol=3)
+    fig.tight_layout()
+    fig.savefig(FIG / "06_week_of_year_seasonality.png")
+    plt.close(fig)
+
+    # ---------- 13. real price changes vs real sales ----------
+    r = p[["series", "week_id", "sell_price", "units_sold"]].copy()
+    med_price = r.groupby("series")["sell_price"].transform("median")
+    med_units = r.groupby("series")["units_sold"].transform("mean")
+    r = r[med_units > 0.5]
+    r["price_vs_median"] = r["sell_price"] / med_price
+    r["units_vs_mean"] = r["units_sold"] / med_units
+    bins = [0, 0.8, 0.9, 0.97, 1.03, 1.1, 1.2, 10]
+    labels = ["< −20%", "−20 to −10%", "−10 to −3%", "±3%", "+3 to +10%", "+10 to +20%", "> +20%"]
+    r["band"] = pd.cut(r["price_vs_median"], bins, labels=labels)
+    band = r.groupby("band", observed=True).agg(sales=("units_vs_mean", "mean"), weeks=("units_vs_mean", "size"))
+    r["lp"] = np.log(r["sell_price"]) - np.log(med_price.loc[r.index])
+    r["lu"] = np.log1p(r["units_sold"])
+    r["lu"] = r["lu"] - r.groupby("series")["lu"].transform("mean")
+    slope = float(np.cov(r["lp"], r["lu"])[0, 1] / np.var(r["lp"]))
+    out["real_price_response"] = {"sales_by_price_band": band.round(3).to_dict(orient="index"),
+                                  "within_series_log_slope": round(slope, 3),
+                                  "note": "Real M5 prices vs real sales, products averaging > 0.5 units/week; descriptive, not causal"}
+    fig, ax = plt.subplots(figsize=(8, 3.3))
+    ax.bar(range(len(band)), band["sales"], color=["#1D9E75" if "−" in l else ("#888780" if l == "±3%" else "#D85A30") for l in band.index])
+    ax.axhline(1, color="#888780", lw=0.8)
+    ax.set_xticks(range(len(band)), band.index, fontsize=9)
+    ax.set_xlabel("Price vs the product's usual (median) price")
+    ax.set_ylabel("Sales × product's average")
+    ax.set_title(f"Real M5: below its usual price a product sells more (within-product slope {slope:.2f}; descriptive)", loc="left")
+    fig.tight_layout()
+    fig.savefig(FIG / "07_real_price_vs_sales.png")
+    plt.close(fig)
+
+    # ---------- 14. promotion timing: lift, dip after, and neighbours ----------
+    flag = p["true_is_promo"].to_numpy()
+    key = p["series"].to_numpy()
+    same = lambda k: np.r_[key[k:] == key[:-k], np.zeros(k, bool)] if k > 0 else np.r_[np.zeros(-k, bool), key[:k] == key[-k:]]
+    start = flag & ~np.r_[False, flag[:-1] & (key[1:] == key[:-1])]
+    starts = np.flatnonzero(start)
+    dem = p["demand_true"].to_numpy(float)
+    W = len(p)
+    pre = np.full(len(starts), np.nan)
+    ok = np.ones(len(starts), bool)
+    vals = []
+    for k in range(-6, -2):
+        j = starts + k
+        good = (j >= 0) & (key[np.clip(j, 0, W - 1)] == key[starts]) & ~flag[np.clip(j, 0, W - 1)]
+        ok &= good
+        vals.append(np.where(good, dem[np.clip(j, 0, W - 1)], np.nan))
+    pre = np.nanmean(np.vstack(vals), 0)
+    ok &= pre > 0
+    event = {}
+    for k in range(-2, 7):
+        j = np.clip(starts + k, 0, W - 1)
+        good = ok & (key[j] == key[starts])
+        event[k] = float(dem[j][good].sum() / pre[good].sum())
+    # aligned on the last promotion week, to show the dip after it ends
+    end = flag & ~np.r_[flag[1:] & (key[1:] == key[:-1]), False]
+    ends = np.flatnonzero(end)
+    run_start = np.maximum.accumulate(np.where(start, np.arange(W), 0))[ends]
+    pre_e = np.full(len(ends), np.nan)
+    pre_map = dict(zip(starts[ok], pre[ok]))
+    pre_e = np.array([pre_map.get(s0, np.nan) for s0 in run_start])
+    ok_e = ~np.isnan(pre_e)
+    after_end = {}
+    for k in range(0, 5):
+        j = np.clip(ends + k, 0, W - 1)
+        good = ok_e & (key[j] == key[ends]) & ((k == 0) | ~flag[j])
+        after_end[k] = float(dem[j][good].sum() / pre_e[good].sum())
+    out["promotion_timing"] = {"weeks_relative_to_promo_start_vs_pre_level": {str(k): round(v, 3) for k, v in event.items()},
+                               "weeks_after_promo_end_vs_pre_level": {str(k): round(v, 3) for k, v in after_end.items()},
+                               "promotions_measured": int(ok.sum())}
+    sd = p.groupby(["store_id", "dept_id", "week_id"], observed=True)["true_is_promo"].transform("mean")
+    non = ~p["true_is_promo"] & (p["true_demand_multiplier"] <= 1.0)
+    cann = p[non].assign(share=sd[non]).groupby(pd.cut(sd[non], [-0.01, 0.0, 0.05, 0.1, 1.0], labels=["0%", "0–5%", "5–10%", ">10%"]),
+                                                observed=True).apply(lambda d: d["demand_true"].sum() / d["units_sold"].sum(), include_groups=False)
+    out["promotion_timing"]["neighbour_demand_vs_real_by_share_of_dept_promoted"] = cann.round(4).to_dict()
+    fig, (ax, ax2) = plt.subplots(1, 2, figsize=(9.5, 3.3), sharey=True, gridspec_kw={"width_ratios": [9, 5]})
+    ks = list(event)
+    ax.bar(ks, [event[k] for k in ks], color=["#D3D1C7" if k < 0 else "#534AB7" for k in ks])
+    ax.axhline(1, color="#888780", lw=0.8)
+    ax.set_xlabel("Weeks from promotion start")
+    ax.set_ylabel("True demand × pre-promotion level")
+    ax.set_title("Lined up by start: lift fades", loc="left")
+    ke = list(after_end)
+    ax2.bar(ke, [after_end[k] for k in ke], color=["#534AB7"] + ["#D85A30"] * (len(ke) - 1))
+    ax2.axhline(1, color="#888780", lw=0.8)
+    ax2.set_xlabel("Weeks after the last promotion week")
+    ax2.set_title("Lined up by end: dip after", loc="left")
+    fig.tight_layout()
+    fig.savefig(FIG / "08_promotion_event_study.png")
+    plt.close(fig)
+
+    # ---------- 15. how promotions are spread ----------
+    out["promotion_spread"] = {
+        "recorded_promo_week_share_by_category": p.groupby("category_id", observed=True)["is_promo"].mean().round(4).to_dict(),
+        "recorded_promo_week_share_by_year": p.groupby("fiscal_year")["is_promo"].mean().round(4).to_dict(),
+        "true_promo_weeks_by_scope": p.loc[p["true_is_promo"], "true_promo_scope"].value_counts(normalize=True).round(3).to_dict(),
+        "recorded_promo_week_share_by_store": p.groupby("store_id", observed=True)["is_promo"].mean().round(4).to_dict(),
+    }
+
+    # ---------- 16. stock-outs by store and over time ----------
+    so = p.assign(q=p["week_start"].dt.to_period("Q"))
+    by_q = so.groupby(["q", "category_id"], observed=True).apply(
+        lambda d: d["true_lost_units"].sum() / d["demand_true"].sum(), include_groups=False).unstack()
+    by_store = p.groupby("store_id", observed=True).apply(lambda d: pd.Series({
+        "stockout_day_share": d["true_stockout_days"].sum() / d["listed_days"].sum(),
+        "lost_demand_share": d["true_lost_units"].sum() / d["demand_true"].sum(),
+        "lost_units": float(d["true_lost_units"].sum())}), include_groups=False)
+    out["stockouts"] = {"by_store": by_store.round(4).to_dict(orient="index"),
+                        "lost_demand_share_first_vs_last_year": {
+                            "2012": float(p.loc[p["fiscal_year"] == 2012, "true_lost_units"].sum() / p.loc[p["fiscal_year"] == 2012, "demand_true"].sum()),
+                            "2015": float(p.loc[p["fiscal_year"] == 2015, "true_lost_units"].sum() / p.loc[p["fiscal_year"] == 2015, "demand_true"].sum())}}
+    fig, ax = plt.subplots(figsize=(9, 3.3))
+    for c in by_q.columns:
+        ax.plot(by_q.index.to_timestamp(), by_q[c] * 100, color=CAT_COLORS[c], marker="o", ms=3, lw=1.2, label=c.title())
+    ax.set_ylabel("% of demand lost to stock-outs")
+    ax.set_title("Lost sales by quarter and category (synthetic stock layer)", loc="left")
+    ax.legend(frameon=False, ncol=3)
+    ax.set_ylim(bottom=0)
+    fig.tight_layout()
+    fig.savefig(FIG / "09_lost_sales_by_quarter.png")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
-    main()
+    import sys
+    # Two parts in separate processes keep peak memory low on 6.7M rows:
+    #   python scripts/run_eda.py          -> part 1 (writes eda_summary.json)
+    #   python scripts/run_eda.py --part2  -> part 2 (adds to eda_summary.json)
+    if "--part2" in sys.argv:
+        summary = json.loads((REP / "eda_summary.json").read_text())
+        extra_analyses(summary)
+        (REP / "eda_summary.json").write_text(json.dumps(summary, indent=2, default=float))
+        print("part 2 done")
+    else:
+        main()

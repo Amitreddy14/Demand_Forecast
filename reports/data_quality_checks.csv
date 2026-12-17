@@ -18,7 +18,7 @@ R15,plausibility,sales,No chain-wide near-zero sales days except known closures,
 P01,uniqueness,weekly_panel_final,"One row per SKU, store and week",PASS,"6,719,161 rows",
 P02,consistency,weekly_panel_final,"Every column is in the column contract (features, truth, labels)",PASS,"missing [], uncontracted []",
 P03,completeness,weekly_panel_final,No missing values outside the expected promotion and stock columns,PASS,unexpected nulls: none,
-P04,completeness,weekly_panel_final,Recorded promotions have a discount depth,WARN,"25,899 promo weeks without depth",Deliberate recording error; model treats depth as missing (not zero)
+P04,completeness,weekly_panel_final,Recorded promotions have a discount depth,WARN,"28,052 promo weeks without depth",Deliberate recording error; model treats depth as missing (not zero)
 P05,completeness,weekly_panel_final,Stock snapshots present,WARN,2.01% missing,Deliberate recording error; features must tolerate missing stock
 P06,validity,weekly_panel_final,Units are ≥ 0,PASS,True,
 P07,validity,weekly_panel_final,"Discount depth in [0, 1]",PASS,True,
@@ -32,7 +32,7 @@ P14,consistency,weekly_panel_final,Is_promo ⇔ promo_id present,PASS,True,
 P15,consistency,weekly_panel_final,Promo price ≤ shelf price,PASS,True,
 P16,consistency,weekly_panel_final,True multiplier > 1 in true promotion weeks,PASS,True,
 P17,consistency,weekly_panel_final,Demand equals real sales outside synthetic effects,PASS,True,
-P18,consistency,weekly_panel_final,Recorded promotion calendar matches what ran,WARN,99.01% of weeks agree,Deliberate calendar errors; evaluation reports both views
+P18,consistency,weekly_panel_final,Recorded promotion calendar matches what ran,WARN,98.94% of weeks agree,Deliberate calendar errors; evaluation reports both views
 P19,integrity,weekly_panel_final ↔ weekly_panel,Real M5 columns unchanged by synthetic layers,PASS,True,
 P20,completeness,weekly_panel_final,Each series is sorted and has no duplicate weeks,PASS,ordered,
 P21,completeness,weekly_panel_final,Only full weeks used for training and scoring,WARN,"30,490 rows in the 2-day final week",Flagged by is_partial_week; excluded from training and evaluation

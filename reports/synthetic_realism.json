@@ -1,31 +1,31 @@
 {
   "rows": 6688671,
   "promotions": {
-    "events": 1694,
-    "events_executed": 1610,
+    "events": 1592,
+    "events_executed": 1509,
     "scope_share_of_events": {
-      "chain": 0.599,
-      "region": 0.292,
-      "store": 0.11
+      "chain": 0.621,
+      "region": 0.28,
+      "store": 0.099
     },
-    "product_store_rows": 247943,
-    "store_noncompliance_rows": 7139,
-    "true_promo_week_share": 0.06817168911432481,
-    "recorded_promo_week_share": 0.0716838965468626,
+    "product_store_rows": 239683,
+    "store_noncompliance_rows": 6889,
+    "true_promo_week_share": 0.06812309949166284,
+    "recorded_promo_week_share": 0.0720660352407825,
     "mechanic_share_of_events": {
-      "TPR": 0.541,
+      "TPR": 0.55,
       "feature": 0.156,
-      "display": 0.143,
-      "multibuy": 0.083,
-      "feature_display": 0.076
+      "display": 0.144,
+      "feature_display": 0.084,
+      "multibuy": 0.065
     },
-    "median_depth_price_mechanics": 0.22,
+    "median_depth_price_mechanics": 0.21,
     "pooled_lift_vs_real_baseline_by_mechanic": {
-      "TPR": 1.2554219331224556,
-      "display": 1.5512842169705972,
-      "feature": 2.47316661239638,
-      "feature_display": 3.7451212368782083,
-      "multibuy": 1.395884022547094
+      "TPR": 1.275540679567431,
+      "display": 1.5888302215658165,
+      "feature": 2.5945537507271115,
+      "feature_display": 3.469440311536885,
+      "multibuy": 1.3391616928920238
     },
     "anchor_lifts_real_data": {
       "TPR": 1.33,
@@ -34,75 +34,75 @@
       "feature_display": 4.359999999999999,
       "multibuy": 1.5
     },
-    "post_promo_week_ratio": 0.8894866277282508,
+    "post_promo_week_ratio": 0.8879158984560684,
     "recording_errors": {
-      "events_cancelled": 84,
+      "events_cancelled": 83,
       "events_executed_not_recorded": 43,
-      "events_timing_shifted": 71,
-      "events_depth_missing": 93
+      "events_timing_shifted": 65,
+      "events_depth_missing": 75
     },
-    "recorded_vs_true_week_agreement": 0.9901035646692744
+    "recorded_vs_true_week_agreement": 0.9893430249447163
   },
   "stock": {
-    "stockout_day_share_of_listed_days": 0.05022746671199705,
-    "weeks_with_any_stockout": 0.0901917585720691,
-    "stockout_week_share_in_promo_weeks": 0.14816284996205958,
-    "stockout_week_share_in_other_weeks": 0.08595064765744118,
-    "fill_rate_units": 0.9223643927074757,
-    "lost_units_share": 0.07763560729252424,
-    "snapshot_missing_share": 0.02008111925373516,
-    "snapshot_differs_from_true_share": 0.07025760423856997
+    "stockout_day_share_of_listed_days": 0.05025179356044187,
+    "weeks_with_any_stockout": 0.09032347382611583,
+    "stockout_week_share_in_promo_weeks": 0.15104037502222087,
+    "stockout_week_share_in_other_weeks": 0.08588487952385185,
+    "fill_rate_units": 0.922553637891209,
+    "lost_units_share": 0.07744636210879097,
+    "snapshot_missing_share": 0.020066467613670938,
+    "snapshot_differs_from_true_share": 0.07018733616887421
   },
   "by_store": {
     "CA_1": {
-      "fill_rate": 0.9258,
-      "stockout_day_share": 0.0511,
-      "promo_week_share": 0.0692
+      "fill_rate": 0.9253,
+      "stockout_day_share": 0.0508,
+      "promo_week_share": 0.068
     },
     "CA_2": {
-      "fill_rate": 0.9235,
-      "stockout_day_share": 0.0505,
-      "promo_week_share": 0.0694
+      "fill_rate": 0.9244,
+      "stockout_day_share": 0.0506,
+      "promo_week_share": 0.0678
     },
     "CA_3": {
-      "fill_rate": 0.9212,
-      "stockout_day_share": 0.053,
-      "promo_week_share": 0.0694
+      "fill_rate": 0.9201,
+      "stockout_day_share": 0.0532,
+      "promo_week_share": 0.0682
     },
     "CA_4": {
-      "fill_rate": 0.929,
-      "stockout_day_share": 0.0476,
-      "promo_week_share": 0.0685
+      "fill_rate": 0.9281,
+      "stockout_day_share": 0.0475,
+      "promo_week_share": 0.0686
     },
     "TX_1": {
-      "fill_rate": 0.9212,
-      "stockout_day_share": 0.0502,
+      "fill_rate": 0.9203,
+      "stockout_day_share": 0.05,
       "promo_week_share": 0.0682
     },
     "TX_2": {
-      "fill_rate": 0.9229,
-      "stockout_day_share": 0.0504,
-      "promo_week_share": 0.0678
+      "fill_rate": 0.9227,
+      "stockout_day_share": 0.0507,
+      "promo_week_share": 0.0686
     },
     "TX_3": {
-      "fill_rate": 0.9203,
+      "fill_rate": 0.9216,
       "stockout_day_share": 0.0509,
-      "promo_week_share": 0.0683
+      "promo_week_share": 0.069
     },
     "WI_1": {
-      "fill_rate": 0.9248,
+      "fill_rate": 0.9256,
       "stockout_day_share": 0.0503,
-      "promo_week_share": 0.0666
+      "promo_week_share": 0.0678
     },
     "WI_2": {
-      "fill_rate": 0.9158,
-      "stockout_day_share": 0.0501,
-      "promo_week_share": 0.0669
+      "fill_rate": 0.9173,
+      "stockout_day_share": 0.0499,
+      "promo_week_share": 0.0677
     },
     "WI_3": {
-      "fill_rate": 0.9221,
-      "stockout_day_share": 0.0482,
-      "promo_week_share": 0.0675
+      "fill_rate": 0.9239,
+      "stockout_day_share": 0.0485,
+      "promo_week_share": 0.0673
     }
   }
 }
