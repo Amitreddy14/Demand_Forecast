@@ -222,6 +222,7 @@ def summarise(cfg, panel, price, promotion, promo_runs, so, stock_status, tables
         "stockout": {
             "zero_runs_examined": so.n_zero_runs,
             "zero_runs_without_enough_history": so.n_runs_no_history,
+            "zero_runs_tested_on_following_weeks": so.n_runs_forward_history,
             "flagged_runs": int(len(so.run_len)),
             "flagged_run_length_days_quantiles": np.quantile(so.run_len, [.1, .5, .9]).tolist() if len(so.run_len) else [],
             "likely_stockout_days": int((stock_status["status"] == "likely_stockout").sum()),

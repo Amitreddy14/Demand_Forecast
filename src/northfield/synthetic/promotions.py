@@ -9,6 +9,9 @@ Three steps:
 3. true_multiplier  — the true weekly demand multiplier per product-store: lift during
                       the event, a dip the week after, cannibalisation of neighbours.
 
+`listed_w` arguments are the weeks a product is *ranged* in a store (listed, and not in one
+of M5's long no-sales gaps), so promotions are only planned where the product is on sale.
+
 The recorded promotion calendar (what the model sees) is derived from the plan with
 deliberate errors: cancelled events still on the calendar, executed events missing
 from it, one-week timing errors and missing depths. The true history is kept only
@@ -148,8 +151,9 @@ def true_multiplier(ev: pd.DataFrame, rows: pd.DataFrame, series_item: np.ndarra
     start = run["start_col"].to_numpy()
     for k in range(4):
         m = n_weeks > k
-        lift = base[m] * np.exp(shared[m] + rng.normal(0, cfg.weekly_noise_sd, m.sum())) * cfg.week_decay[k]
-        M[s[m], start[m] + k] = 1.0 + lift
+        noise = np.minimum(np.exp(shared[m] + rng.normal(0, cfg.weekly_noise_sd, m.sum())), cfg.lift_noise_cap)
+        lift = base[m] * noise * cfg.week_decay[k]
+        M[s[m], start[m] + k] = np.minimum(1.0 + lift, cfg.max_multiplier)
         true_event[s[m], start[m] + k] = eid[m]
         lift_sum[m] += lift
     # post-promotion dip: customers stocked up

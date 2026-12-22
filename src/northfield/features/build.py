@@ -66,7 +66,10 @@ def to_wide(panel: pd.DataFrame) -> Wide:
     mech = pd.Categorical(p["promo_mechanic"].astype("object"), categories=MECHANICS).codes
     promo_code[r, c] = np.where(p["is_promo"].to_numpy(), mech, -1)
     listed = np.zeros((S, W), dtype=bool)
-    listed[r, c] = p["listed_days"].to_numpy() > 0
+    on_sale = p["listed_days"].to_numpy() > 0
+    if "is_ranged" in p:                       # weeks in a long no-sales gap are not ranged: never targets
+        on_sale &= p["is_ranged"].to_numpy(bool)
+    listed[r, c] = on_sale
     meta_cols = ["week_id", "week_start", "fiscal_week", "n_events", "event_names", "has_sporting_event",
                  "has_cultural_event", "has_national_event", "has_religious_event", "chain_closed_days"]
     week_meta = p[meta_cols].drop_duplicates("week_id").set_index("week_id").reindex(weeks)

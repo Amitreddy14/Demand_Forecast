@@ -4,10 +4,12 @@ Usage:  python scripts/run_eda.py && python scripts/run_eda.py --part2
 Writes reports/eda_summary.json and reports/figures/*.png; numbers quoted in
 docs/06_eda_and_features.md come from here.
 
-Uses only full weeks. Real M5 effects (events, SNAP, seasonality) are measured on the
+Uses only full weeks in which the product is ranged (on sale; long no-sales gaps in M5 are
+excluded, as in modelling). Real M5 effects (events, SNAP, seasonality) are measured on the
 real sales column `units_sold`; promotion and stock effects on the synthetic columns.
 """
 import json
+import warnings
 from pathlib import Path
 
 import matplotlib
@@ -25,10 +27,20 @@ CAT_COLORS = {"FOODS": "#1D9E75", "HOUSEHOLD": "#534AB7", "HOBBIES": "#D85A30"}
 plt.rcParams.update({"figure.dpi": 130, "axes.spines.top": False, "axes.spines.right": False, "font.size": 10})
 
 
-def trailing_baseline(df: pd.DataFrame, col: str, k: int = 4) -> np.ndarray:
+def add_segments(p: pd.DataFrame) -> pd.Series:
+    """Segment id per row: a series restarts after any gap (weeks it was not ranged), so that
+    "previous week" calculations never reach across a gap. p is sorted by series and week."""
+    wk = pd.Series(pd.factorize(np.sort(p["week_id"].unique()))[0], index=np.sort(p["week_id"].unique()))
+    pos = wk.loc[p["week_id"]].to_numpy()
+    ser = p["series"].to_numpy()
+    new = np.r_[True, (ser[1:] != ser[:-1]) | (pos[1:] != pos[:-1] + 1)]
+    return pd.Series(np.cumsum(new), index=p.index)
+
+
+def trailing_baseline(df: pd.DataFrame, col: str, k: int = 4, key_col: str = "series") -> np.ndarray:
     """Mean of the previous k weeks of `col` within each series (df sorted by series, week)."""
     v = df[col].to_numpy(float)
-    key = df["series"].to_numpy()
+    key = df[key_col].to_numpy()
     new = np.r_[True, key[1:] != key[:-1]]
     start = np.maximum.accumulate(np.where(new, np.arange(len(df)), 0))
     pos = np.arange(len(df)) - start
@@ -40,7 +52,7 @@ def trailing_baseline(df: pd.DataFrame, col: str, k: int = 4) -> np.ndarray:
 
 def main():
     p = pd.read_parquet(PROC / "weekly_panel_final.parquet")
-    p = p[~p["is_partial_week"]].sort_values(["store_id", "sku_id", "week_id"]).reset_index(drop=True)
+    p = p[~p["is_partial_week"] & p["is_ranged"]].sort_values(["store_id", "sku_id", "week_id"]).reset_index(drop=True)
     p["series"] = p["store_id"].astype(str) + "|" + p["sku_id"].astype(str)
     out = {}
 
@@ -101,8 +113,9 @@ def main():
     out["snap_foods"] = f.groupby("snap")["rel"].mean().round(3).to_dict()
 
     # ---------- 5. promotions (synthetic layer, recorded calendar = what the planner sees) ----------
-    p["base_obs"] = trailing_baseline(p, "units_sold_observed")
-    p["base_dem"] = trailing_baseline(p, "demand_true")
+    p["seg"] = add_segments(p)
+    p["base_obs"] = trailing_baseline(p, "units_sold_observed", key_col="seg")
+    p["base_dem"] = trailing_baseline(p, "demand_true", key_col="seg")
     ok = p["base_obs"] > 0
     promo = p[p["is_promo"] & ok]
     norm = p[~p["is_promo"] & ~p["true_is_promo"] & ok]
@@ -147,23 +160,36 @@ def main():
     big = vol[vol > vol.quantile(0.5)].index
     sample = rng.choice(big, size=min(3000, len(big)), replace=False)
     sp = p[p["series"].isin(sample)]
-    mat = sp.pivot(index="series", columns="week_id", values="units_sold_observed").to_numpy(float)
-    mat = np.log1p(mat)
-    acf = {}
-    for k in range(1, 61):
-        a, b = mat[:, k:], mat[:, :-k]
-        a = a - np.nanmean(a, 1, keepdims=True)
-        b = b - np.nanmean(b, 1, keepdims=True)
-        num = np.nansum(a * b, 1)
-        den = np.sqrt(np.nansum(a * a, 1) * np.nansum(b * b, 1))
-        acf[k] = float(np.nanmedian(num / np.where(den > 0, den, np.nan)))
-    out["autocorrelation_median"] = {k: round(acf[k], 3) for k in (1, 4, 8, 12, 13, 26, 52)}
+    def median_acf(col):
+        mat = np.log1p(sp.pivot(index="series", columns="week_id", values=col).to_numpy(float))
+        res = {}
+        for k in range(1, 61):
+            a, b = mat[:, k:], mat[:, :-k]
+            both = ~np.isnan(a) & ~np.isnan(b)                 # only pairs of weeks that both exist
+            a, b = np.where(both, a, np.nan), np.where(both, b, np.nan)
+            with np.errstate(invalid="ignore"), warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                a = a - np.nanmean(a, 1, keepdims=True)
+                b = b - np.nanmean(b, 1, keepdims=True)
+                num = np.nansum(a * b, 1)
+                den = np.sqrt(np.nansum(a * a, 1) * np.nansum(b * b, 1))
+                res[k] = float(np.nanmedian(num / np.where(den > 0, den, np.nan)))
+        return res
+    acf = median_acf("units_sold_observed")
+    acf_real = median_acf("units_sold")
+    out["autocorrelation_median"] = {k: round(acf[k], 3) for k in (1, 2, 4, 8, 12, 13, 26, 52)}
+    out["autocorrelation_median_real_m5_sales"] = {k: round(acf_real[k], 3) for k in (1, 2, 4, 8, 12, 13, 26, 52)}
+    out["autocorrelation_note"] = ("Recorded sales (what the model sees) vs real M5 sales. Simulated stock-outs follow "
+                                   "high-demand weeks, which weakens the 1-week link; real M5 sales keep their own "
+                                   "stock-out runs, persistent low stretches that raise it.")
     fig, ax = plt.subplots(figsize=(8, 3.2))
     ks = np.arange(1, 61)
-    ax.bar(ks, [acf[k] for k in ks], color=["#AFA9EC" if k < 12 else "#1D9E75" for k in ks])
+    ax.bar(ks, [acf[k] for k in ks], color=["#AFA9EC" if k < 12 else "#1D9E75" for k in ks], label="Recorded sales (model input)")
+    ax.plot(ks, [acf_real[k] for k in ks], color="#444441", lw=1.2, label="Real M5 sales")
     ax.axvline(11.5, color="#A32D2D", lw=1, ls="--")
-    ax.text(0.8, max(acf.values()) * 1.02, "only for shorter horizons (lag ≥ h)", color="#534AB7", fontsize=9)
-    ax.text(12.3, max(acf.values()) * 0.72, "known at every horizon 1–12 →", color="#0F6E56", fontsize=9)
+    top = max(max(acf.values()), max(acf_real.values()))
+    ax.text(12.3, top * 0.72, "known at every horizon 1–12 →", color="#0F6E56", fontsize=9)
+    ax.legend(frameon=False, fontsize=8, loc="upper right")
     ax.set_xlabel("Lag (weeks)")
     ax.set_ylabel("Median correlation")
     ax.set_title("How much last weeks' sales predict this week (log units, top-half sellers)", loc="left")
@@ -198,7 +224,8 @@ def main():
 
 EXTRA_COLS = ["sku_id", "store_id", "dept_id", "category_id", "week_id", "week_start", "fiscal_year", "fiscal_week",
               "is_partial_week", "units_sold", "sell_price", "is_promo", "true_is_promo", "true_promo_scope",
-              "true_demand_multiplier", "demand_true", "true_lost_units", "true_stockout_days", "listed_days"]
+              "true_demand_multiplier", "demand_true", "true_lost_units", "true_stockout_days", "listed_days", "is_ranged",
+              "demand_imputed_days"]
 
 
 def extra_analyses(out: dict) -> None:
@@ -206,7 +233,7 @@ def extra_analyses(out: dict) -> None:
 
     Loads only the columns it needs, to keep memory low on 6.7M rows."""
     p = pd.read_parquet(PROC / "weekly_panel_final.parquet", columns=EXTRA_COLS)
-    p = p[~p["is_partial_week"]].sort_values(["store_id", "sku_id", "week_id"]).reset_index(drop=True)
+    p = p[~p["is_partial_week"] & p["is_ranged"]].sort_values(["store_id", "sku_id", "week_id"]).reset_index(drop=True)
     p["series"] = pd.factorize(p["store_id"].astype(str) + "|" + p["sku_id"].astype(str))[0]
     store_colors = {"CA": "#185FA5", "TX": "#D85A30", "WI": "#1D9E75"}
 
@@ -285,7 +312,7 @@ def extra_analyses(out: dict) -> None:
 
     # ---------- 14. promotion timing: lift, dip after, and neighbours ----------
     flag = p["true_is_promo"].to_numpy()
-    key = p["series"].to_numpy()
+    key = add_segments(p).to_numpy()               # never look across a gap
     same = lambda k: np.r_[key[k:] == key[:-k], np.zeros(k, bool)] if k > 0 else np.r_[np.zeros(-k, bool), key[:k] == key[-k:]]
     start = flag & ~np.r_[False, flag[:-1] & (key[1:] == key[:-1])]
     starts = np.flatnonzero(start)
@@ -323,7 +350,7 @@ def extra_analyses(out: dict) -> None:
                                "weeks_after_promo_end_vs_pre_level": {str(k): round(v, 3) for k, v in after_end.items()},
                                "promotions_measured": int(ok.sum())}
     sd = p.groupby(["store_id", "dept_id", "week_id"], observed=True)["true_is_promo"].transform("mean")
-    non = ~p["true_is_promo"] & (p["true_demand_multiplier"] <= 1.0)
+    non = ~p["true_is_promo"] & (p["true_demand_multiplier"] <= 1.0) & (p["demand_imputed_days"] == 0)
     cann = p[non].assign(share=sd[non]).groupby(pd.cut(sd[non], [-0.01, 0.0, 0.05, 0.1, 1.0], labels=["0%", "0–5%", "5–10%", ">10%"]),
                                                 observed=True).apply(lambda d: d["demand_true"].sum() / d["units_sold"].sum(), include_groups=False)
     out["promotion_timing"]["neighbour_demand_vs_real_by_share_of_dept_promoted"] = cann.round(4).to_dict()

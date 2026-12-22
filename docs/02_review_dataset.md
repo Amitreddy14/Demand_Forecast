@@ -76,7 +76,7 @@ Source: **direct** = M5 value as is; **derived** = computed by a rule in `src/no
 
 ### 4.2 Stock-outs
 1. Only listed days count; unlisted days break a zero run. A store-day is closed when the store's total units fall below 10% of its median day; closed days sit inside runs without counting.
-2. For each run of zero-sale days, estimate how often the item normally has a zero day: `p0 = (zero days + 1) / (days + 2)` over the 56 days before the run (at least 14 days of history needed).
+2. For each run of zero-sale days, estimate how often the item normally has a zero day: `p0 = (zero days + 1) / (days + 2)` over the 56 days before the run (at least 14 days of history needed). Runs with less history before them (the first weeks of the data) use the 56 days after the run instead (added 21 Dec: 83,264 runs were untested before; now 0).
 3. Chance of the run by luck ≈ `p0 ^ run length`. Below 0.001 → likely stock-out. Improbable runs longer than 56 days → `inactive` (delisting or seasonal gap).
 
 ## 5. Results
@@ -122,10 +122,12 @@ Options:
 3. **Switch the primary dataset** to one with real promotions (cost: about 2–3 days of rework).
 
 ### Finding B — Stock-out detector: method change after the first run
-The first version used a Poisson assumption (`p0 = exp(−rate)`) and flagged 29% of weeks as censored — not plausible. Real demand is burstier than Poisson, so zero runs are more common than that model expects. The empirical method above (no distribution assumption, stricter threshold for millions of tests) gives 5.7% stock-out weeks plus 11.7% inactive. The Poisson version is kept in code (`method="poisson"`) for comparison. Formal validation (synthetic test or FreshRetailNet-50K) is still pending approval.
+The first version used a Poisson assumption (`p0 = exp(−rate)`) and flagged 29% of weeks as censored — not plausible. Real demand is burstier than Poisson, so zero runs are more common than that model expects. The empirical method above (no distribution assumption, stricter threshold for millions of tests) gives 5.7% stock-out weeks plus 11.7% inactive (after the 21 Dec fix for runs at the start of the data: 5.8% plus 12.3%). The Poisson version is kept in code (`method="poisson"`) for comparison. Formal validation (synthetic test or FreshRetailNet-50K) is still pending approval.
 
 ### Finding C — 11.7% of weeks are "inactive"
 Long improbable zero runs (SKU listed with a price, but no sales for 8+ weeks after selling regularly). These look like delistings or long supply gaps. Proposal: exclude them from training targets and evaluation later, because they say nothing about demand.
+
+**Decided 21 Dec (data audit):** these weeks are treated as *not ranged* (`is_ranged = False`, 12.3% of listed weeks after the detector fix): no synthetic demand, promotions or orders, and excluded from training and scoring. Short likely stock-outs get imputed base demand in the synthetic ground truth. See docs/04, sections 2 and 7.
 
 ## 7. Decisions requested
 

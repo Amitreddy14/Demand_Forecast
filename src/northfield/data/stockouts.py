@@ -17,6 +17,10 @@ Details that keep the rule honest:
 - Store-closed days (e.g. Christmas) neither break a run nor count towards it.
 - p0 comes from the `rate_window_days` before the run, using listed open days only.
   (The Poisson variant spreads its rate over the run with category weekday weights.)
+- A run with fewer than `min_history_days` of history before it (mostly the first weeks
+  of the data) is tested against the window *after* the run instead
+  (`forward_history_fallback`). Without this, runs at the start of the data were never
+  tested, so a fast seller that stopped selling in its first weeks stayed "in stock".
 - Improbable runs longer than `max_stockout_run_days` are labelled "inactive"
   (delisting or seasonal gap), not stock-outs. Long runs that are *probable*
   (very slow sellers) stay unflagged: that is normal intermittent demand.
@@ -39,7 +43,8 @@ class StockoutResult:
     p_run: np.ndarray             # p-value of each detected run (flagged runs only)
     run_len: np.ndarray           # open-day length of each flagged run
     n_zero_runs: int
-    n_runs_no_history: int
+    n_runs_no_history: int        # runs that could not be tested (no history before or after)
+    n_runs_forward_history: int = 0   # runs tested against the window after them
 
 
 def store_closed_days(sales: np.ndarray, store_idx: np.ndarray, n_stores: int, share: float) -> np.ndarray:
@@ -92,6 +97,17 @@ def detect_stockouts(sales: np.ndarray, listed: np.ndarray, open_: np.ndarray,
     hist_days = cn[rows, starts] - cn[rows, lo]
     hist_zeros = cz[rows, starts] - cz[rows, lo]
     open_len = co[rows, ends_excl] - co[rows, starts]
+    n_forward = 0
+    if rules.forward_history_fallback:
+        # too little history before the run: use the same window after it
+        fwd = hist_days < rules.min_history_days
+        hi = np.minimum(ends_excl[fwd] + win, T)
+        e = ends_excl[fwd]
+        r = rows[fwd]
+        hist_units[fwd] = cs[r, hi] - cs[r, e]
+        hist_days[fwd] = cn[r, hi] - cn[r, e]
+        hist_zeros[fwd] = cz[r, hi] - cz[r, e]
+        n_forward = int(fwd.sum())
     if rules.method == "poisson":
         with np.errstate(invalid="ignore", divide="ignore"):
             lam = np.where(hist_days > 0, hist_units / hist_days, 0.0)
@@ -111,7 +127,8 @@ def detect_stockouts(sales: np.ndarray, listed: np.ndarray, open_: np.ndarray,
     stockout = _paint(S, T, rows[flagged], starts[flagged], ends_excl[flagged]) & open_
     inactive = _paint(S, T, rows[inactive_run], starts[inactive_run], ends_excl[inactive_run]) & open_
     return StockoutResult(stockout=stockout, inactive=inactive, p_run=p[flagged], run_len=open_len[flagged],
-                          n_zero_runs=int(len(rows)), n_runs_no_history=int((~has_hist).sum()))
+                          n_zero_runs=int(len(rows)), n_runs_no_history=int((~has_hist).sum()),
+                          n_runs_forward_history=n_forward)
 
 
 def _paint(S: int, T: int, rows, starts, ends_excl) -> np.ndarray:

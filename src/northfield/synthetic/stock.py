@@ -72,15 +72,29 @@ def simulate_stock(demand: np.ndarray, listed: np.ndarray, listed_w: np.ndarray,
     ordered_w = np.zeros((S, W))
     first_day = np.r_[True, week_of_day[1:] != week_of_day[:-1]]
     last_day = np.r_[week_of_day[1:] != week_of_day[:-1], True]
-    first_weeks_mean = np.array([wk_dem[s, np.flatnonzero(wk_dem[s] > 0)[:4]].mean()
-                                 if (wk_dem[s] > 0).any() else 0.0 for s in range(S)])
+    # Ranged segments: a product can leave the range (a long gap in the real data) and come back.
+    # At the start of every segment (launch or return) the store places an opening order sized on
+    # the next 4 weeks of demand (the planner's range plan), and the replenishment forecast only
+    # uses weeks since that start, so the gap's empty weeks do not starve the shelf afterwards.
+    seg_start = np.where(listed_w & ~np.c_[np.zeros((S, 1), bool), listed_w[:, :-1]], np.arange(W)[None, :], -1)
+    seg_start = np.maximum.accumulate(seg_start, axis=1)                       # (S, W), -1 before the first launch
+    cd = np.c_[np.zeros(S), np.cumsum(wk_dem * listed_w, 1)]
+    cl = np.c_[np.zeros(S), np.cumsum(listed_w, 1)]
+    hi4 = np.minimum(np.arange(W) + 4, W)
+    fwd4 = (cd[:, hi4] - cd[:, :W]) / np.maximum(cl[:, hi4] - cl[:, :W], 1)   # planned weekly demand at a segment start
 
+    rows_s = np.arange(S)
     for t in range(T):
         w = week_of_day[t]
         lst = listed[:, t]
-        # first listed day: start with a sensible opening stock
-        new = lst & ~initialised
-        on_hand[new] = np.ceil(first_weeks_mean[new] * (L[new] + 1))
+        # first day of a ranged segment (launch or return): top the shelf up to an opening stock
+        if first_day[t]:
+            starting = listed_w[:, w] & (seg_start[:, w] == w)
+            opening = np.ceil(fwd4[:, w] * (L + 1))
+            on_hand[starting] = np.maximum(on_hand[starting], opening[starting])
+            initialised |= starting
+        new = lst & ~initialised                       # listed mid-week before its first full week
+        on_hand[new] = np.ceil(fwd4[new, w] * (L[new] + 1))
         initialised |= new
         # deliveries arrive
         got = arrive_qty[:, t]
@@ -89,15 +103,22 @@ def simulate_stock(demand: np.ndarray, listed: np.ndarray, listed_w: np.ndarray,
         delivered_w[:, w] += got
         # weekly review and order
         if first_day[t]:
-            lo = max(0, w - cfg.forecast_window_weeks)
             hist_all = obs_w[:, :w]
             if cfg.unconstrain_history and w > 0:
                 instock = np.maximum(7 - so_days_w[:, :w], 3.5)
                 hist_all = hist_all * np.minimum(7 / instock, 2.0)
-            hist = hist_all[:, lo:w]
-            mu = hist.mean(1) if w > 0 else first_weeks_mean
-            mu = np.where(w > 0, mu, first_weeks_mean)
-            sd = hist_all[:, max(0, w - 8):w].std(1) if w > 1 else np.sqrt(mu + 1)
+            # forecast = mean of the last k weeks *since the segment started*; none yet -> the opening plan
+            seg = np.maximum(seg_start[:, w], 0)
+            lo = np.maximum(seg, w - cfg.forecast_window_weeks)
+            ch = np.c_[np.zeros(S), np.cumsum(hist_all, 1)] if w > 0 else np.zeros((S, 1))
+            ch2 = np.c_[np.zeros(S), np.cumsum(hist_all ** 2, 1)] if w > 0 else np.zeros((S, 1))
+            nk = w - lo
+            mu = np.where(nk > 0, (ch[rows_s, w] - ch[rows_s, lo]) / np.maximum(nk, 1), fwd4[:, w])
+            lo8 = np.maximum(seg, w - 8)
+            n8 = w - lo8
+            m8 = (ch[rows_s, w] - ch[rows_s, lo8]) / np.maximum(n8, 1)
+            var8 = (ch2[rows_s, w] - ch2[rows_s, lo8]) / np.maximum(n8, 1) - m8 ** 2
+            sd = np.where(n8 > 1, np.sqrt(np.maximum(var8, 0)), np.sqrt(mu + 1))
             sd = np.maximum(sd, np.sqrt(mu + 1) * 0.5)
             pm = pm_cover[:, w]
             target = mu * pm * (L + 1) + z * sd * np.sqrt(L + 1)

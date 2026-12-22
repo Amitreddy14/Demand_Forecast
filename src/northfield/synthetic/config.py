@@ -35,6 +35,11 @@ class PromoSimConfig:
     non_responder_share: float = 0.10        # products that barely react to promotions
     event_effect_sd: float = 0.15
     weekly_noise_sd: float = 0.15
+    # The random part of a lift (product x store x event x week) is at most this many times the
+    # expected lift for its mechanic, depth and category; and no week exceeds max_multiplier.
+    # Without these caps the lognormal tail produced lifts up to 17.8x (found in the data audit).
+    lift_noise_cap: float = 2.0
+    max_multiplier: float = 10.0
     post_promo_dip: tuple = (0.05, 0.25)     # share of the lift "paid back" the week after
     cannibal_max: float = 0.10               # max sales loss for non-promoted SKUs in the same dept-week
     # Recording errors (what the planner's promotion calendar gets wrong)
@@ -42,6 +47,21 @@ class PromoSimConfig:
     unrecorded_share: float = 0.03           # ran, but missing from the calendar
     timing_error_share: float = 0.04         # calendar start shifted by one week
     missing_depth_share: float = 0.05        # discount depth blank in the calendar
+
+
+@dataclass(frozen=True)
+class AvailabilityConfig:
+    """How the real M5 data's own gaps are treated in the synthetic world (data audit, 21 Dec).
+
+    - Long improbable zero runs (the detector's "inactive" label) mean the product was not on
+      sale in that store: those weeks are *not ranged*. No demand, promotions or orders there.
+    - Short likely stock-outs in M5 hide real demand. On those days the base demand is imputed
+      from the product's selling rate on nearby in-stock days, so `demand_true` is complete and
+      the only stock-outs in the observed sales are the simulated, fully known ones.
+    """
+    seed: int = 20261221
+    rate_window_days: int = 56               # days of clean history used for the imputation rate
+    min_history_days: int = 14               # else use the same window after the gap, else the series average
 
 
 @dataclass(frozen=True)
@@ -69,6 +89,7 @@ class StockSimConfig:
 class SyntheticConfig:
     promo: PromoSimConfig = field(default_factory=PromoSimConfig)
     stock: StockSimConfig = field(default_factory=StockSimConfig)
+    availability: AvailabilityConfig = field(default_factory=AvailabilityConfig)
 
     def as_dict(self) -> dict:
         return asdict(self)

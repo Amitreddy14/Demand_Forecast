@@ -153,10 +153,10 @@ def check_panel(p: pd.DataFrame, base: pd.DataFrame | None = None) -> list[Check
     out.append(Check("P04", "completeness", "weekly_panel_final", "Recorded promotions have a discount depth",
                      _status(miss_depth == 0, warn=True), f"{miss_depth:,} promo weeks without depth",
                      "Deliberate recording error; model treats depth as missing (not zero)"))
-    miss_snap = p["on_hand_units"].isna().mean()
-    out.append(Check("P05", "completeness", "weekly_panel_final", "Stock snapshots present",
+    miss_snap = p.loc[p["is_ranged"], "on_hand_units"].isna().mean()
+    out.append(Check("P05", "completeness", "weekly_panel_final", "Stock snapshots present in ranged weeks",
                      _status(miss_snap == 0, warn=True), f"{miss_snap:.2%} missing",
-                     "Deliberate recording error; features must tolerate missing stock"))
+                     "Deliberate recording error; features must tolerate missing stock (no count when not ranged)"))
 
     # validity
     rules = {
@@ -178,8 +178,9 @@ def check_panel(p: pd.DataFrame, base: pd.DataFrame | None = None) -> list[Check
         "is_promo ⇔ promo_id present": (p["is_promo"] == p["promo_id"].notna()).all(),
         "promo price ≤ shelf price": (p["promo_price"].dropna() <= p.loc[p["promo_price"].notna(), "sell_price"] + 1e-6).all(),
         "true multiplier > 1 in true promotion weeks": (p.loc[p["true_is_promo"], "true_demand_multiplier"] > 1).mean() > 0.95,
-        "demand equals real sales outside synthetic effects": (
-            p.loc[p["true_demand_multiplier"] == 1.0, "demand_true"] == p.loc[p["true_demand_multiplier"] == 1.0, "units_sold"]).all(),
+        "demand equals real sales outside synthetic effects and imputed days": (
+            lambda m: (p.loc[m, "demand_true"] == p.loc[m, "units_sold"]).all())(
+            (p["true_demand_multiplier"] == 1.0) & (p["demand_imputed_days"] == 0) & p["is_ranged"]),
     }
     for i, (rule, ok) in enumerate(cons.items()):
         out.append(Check(f"P{12 + i:02d}", "consistency", "weekly_panel_final", rule.capitalize(), _status(bool(ok)), str(bool(ok))))
@@ -203,9 +204,27 @@ def check_panel(p: pd.DataFrame, base: pd.DataFrame | None = None) -> list[Check
     out.append(Check("P21", "completeness", "weekly_panel_final", "Only full weeks used for training and scoring",
                      _status(partial == 0, warn=True), f"{partial:,} rows in the 2-day final week",
                      "Flagged by is_partial_week; excluded from training and evaluation"))
-    zero = (p["units_sold_observed"] == 0).mean()
+    # availability rules added after the 21 Dec data audit
+    un = ~p["is_ranged"]
+    clean = bool(not (p.loc[un, "true_is_promo"].any() or p.loc[un, "is_promo"].any()
+                      or (p.loc[un, "demand_true"] > 0).any() or (p.loc[un, "units_sold_observed"] > 0).any()))
+    out.append(Check("P23", "consistency", "weekly_panel_final", "No promotions, demand or sales in weeks a product is not ranged",
+                     _status(clean), f"{int(un.sum()):,} unranged weeks; clean = {clean}"))
+    mx = float(p.loc[p["true_is_promo"], "true_demand_multiplier"].max())
+    out.append(Check("P24", "plausibility", "weekly_panel_final", "Promotion lift stays at or below 10x",
+                     _status(mx <= 10.0 + 1e-9), f"max multiplier {mx:.2f}"))
+    imp_ok = bool((p["demand_imputed_days"] <= p["stockout_days"]).all())
+    imp_share = p["demand_imputed_days"].sum() / p.loc[p["is_ranged"], "listed_days"].sum()
+    out.append(Check("P25", "consistency", "weekly_panel_final", "Demand is imputed only on days the real data shows a likely stock-out",
+                     "WARN" if imp_ok else "FAIL", f"{imp_share:.2%} of ranged days imputed",
+                     "Real M5 stock-outs hide demand; imputed from nearby in-stock days so demand_true is complete"))
+    unr = un.mean()
+    out.append(Check("P26", "completeness", "weekly_panel_final", "Weeks where the product is not ranged",
+                     "WARN", f"{unr:.1%} of listed weeks not ranged (long no-sales gaps in M5)",
+                     "Excluded from training and scoring; promotions and stock are not simulated there"))
+    zero = (p.loc[p["is_ranged"] & ~p["is_partial_week"], "units_sold_observed"] == 0).mean()
     out.append(Check("P22", "plausibility", "weekly_panel_final", "Share of zero-sales weeks",
-                     "WARN", f"{zero:.1%} of product-store weeks sell zero",
+                     "WARN", f"{zero:.1%} of ranged full product-store weeks sell zero",
                      "Intermittent demand: use scale-free metrics (WMAPE, MASE) and quantile loss, not MAPE"))
     return out
 

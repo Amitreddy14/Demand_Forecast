@@ -20,12 +20,15 @@ FEATURE_SAFE = [
     "n_events", "event_names", "has_sporting_event", "has_cultural_event", "has_national_event",
     "has_religious_event", "snap_days", "listed_days",
     "on_hand_units", "units_ordered", "units_delivered",
+    # assortment plan: the product is on sale in this store this week (a retailer knows its range)
+    "is_ranged",
 ]
 
 # Never model inputs: the simulation's hidden truth
 GROUND_TRUTH_ONLY = [
     "demand_true", "true_is_promo", "true_promo_mechanic", "true_promo_depth", "true_promo_scope",
     "true_demand_multiplier", "true_lost_units", "true_stockout_days", "true_on_hand_end",
+    "demand_imputed_days",
 ]
 
 # Real M5 sales and the flags derived from them (describe the real data under the synthetic layers)

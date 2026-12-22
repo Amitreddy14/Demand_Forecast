@@ -40,6 +40,10 @@ class StockoutRules:
     rate_window_days: int = 56
     # Need at least this many listed, open days in that window to trust the rate.
     min_history_days: int = 14
+    # A run with too little history before it (e.g. in the first weeks of the data) is tested
+    # against the same window *after* the run instead. These are labels for historical data,
+    # never model inputs, so looking forward is allowed here.
+    forward_history_fallback: bool = True
     # How P(zero day) is estimated before a run:
     #   "empirical": share of zero days in the window (Laplace-smoothed) — robust to bursty demand
     #   "poisson":   exp(-rate) — assumes Poisson demand; over-flags on M5 (kept for comparison)

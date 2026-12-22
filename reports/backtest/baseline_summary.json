@@ -1,0 +1,30 @@
+{
+  "folds": [
+    {
+      "name": "val_1",
+      "origin": 228,
+      "horizon": 12
+    },
+    {
+      "name": "val_2",
+      "origin": 240,
+      "horizon": 12
+    },
+    {
+      "name": "val_3",
+      "origin": 252,
+      "horizon": 12
+    },
+    {
+      "name": "test",
+      "origin": 264,
+      "horizon": 12
+    }
+  ],
+  "fold_set|recorded_sales": {},
+  "fold_set|true_demand": {},
+  "fold_set+promo|recorded_sales": {},
+  "fold_set+promo|true_demand": {},
+  "fold_set+horizon_band|recorded_sales": {},
+  "fold_set+horizon_band|true_demand": {}
+}

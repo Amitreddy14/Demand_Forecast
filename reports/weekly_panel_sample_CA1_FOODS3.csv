@@ -277,7 +277,7 @@ FOODS_3_001,CA_1,FOODS_3,FOODS,CA,11614,1,7,7,7,0,0,2.5,2.5,0.0,False,False,Fals
 FOODS_3_001,CA_1,FOODS_3,FOODS,CA,11615,0,7,7,7,0,0,2.5,2.5,0.0,False,False,False,in_stock,False,0.0,observed,11101,275,2016-05-07,2016,15,False,0,1,False,True,False,False,Mother's day,4
 FOODS_3_001,CA_1,FOODS_3,FOODS,CA,11616,2,7,7,7,0,0,2.5,2.5,0.0,False,False,False,in_stock,False,2.0,observed,11101,276,2016-05-14,2016,16,False,0,0,False,False,False,False,,0
 FOODS_3_001,CA_1,FOODS_3,FOODS,CA,11617,2,2,2,2,0,0,2.5,2.5,0.0,False,False,False,in_stock,False,2.0,observed,11101,277,2016-05-21,2016,17,True,0,0,False,False,False,False,,0
-FOODS_3_002,CA_1,FOODS_3,FOODS,CA,11339,4,7,7,7,0,0,2.5,2.5,0.0,False,False,False,in_stock,False,4.0,observed,11339,0,2013-10-19,2013,39,False,0,0,False,False,False,False,,0
+FOODS_3_002,CA_1,FOODS_3,FOODS,CA,11339,4,7,7,7,6,0,2.5,2.5,0.0,False,False,False,mostly_out,True,4.0,censored_untreated,11339,0,2013-10-19,2013,39,False,0,0,False,False,False,False,,0
 FOODS_3_002,CA_1,FOODS_3,FOODS,CA,11340,8,7,7,7,0,0,2.5,2.5,0.0,False,False,False,in_stock,False,8.0,observed,11339,1,2013-10-26,2013,40,False,0,1,False,True,False,False,Halloween,1
 FOODS_3_002,CA_1,FOODS_3,FOODS,CA,11341,14,7,7,7,0,0,2.5,2.5,0.0,False,False,False,in_stock,False,14.0,observed,11339,2,2013-11-02,2013,41,False,0,0,False,False,False,False,,7
 FOODS_3_002,CA_1,FOODS_3,FOODS,CA,11342,9,7,7,7,0,0,2.5,2.5,0.0,False,False,False,in_stock,False,9.0,observed,11339,3,2013-11-09,2013,42,False,0,1,False,False,True,False,VeteransDay,2
@@ -414,7 +414,7 @@ FOODS_3_002,CA_1,FOODS_3,FOODS,CA,11615,17,7,7,7,0,0,2.56,2.56,0.0,False,False,F
 FOODS_3_002,CA_1,FOODS_3,FOODS,CA,11616,10,7,7,7,0,0,2.56,2.56,0.0,False,False,False,in_stock,False,10.0,observed,11339,134,2016-05-14,2016,16,False,0,0,False,False,False,False,,0
 FOODS_3_002,CA_1,FOODS_3,FOODS,CA,11617,2,2,2,2,0,0,2.56,2.56,0.0,False,False,False,in_stock,False,2.0,observed,11339,135,2016-05-21,2016,17,True,0,0,False,False,False,False,,0
 FOODS_3_003,CA_1,FOODS_3,FOODS,CA,11450,3,7,7,7,0,0,3.98,3.98,0.0,False,False,False,in_stock,False,3.0,observed,11450,0,2015-01-10,2014,50,False,0,0,False,False,False,False,,1
-FOODS_3_003,CA_1,FOODS_3,FOODS,CA,11451,3,7,7,7,0,0,3.98,3.98,0.0,False,False,False,in_stock,False,3.0,observed,11450,1,2015-01-17,2014,51,False,0,1,False,False,True,False,MartinLutherKingDay,0
+FOODS_3_003,CA_1,FOODS_3,FOODS,CA,11451,3,7,7,7,5,0,3.98,3.98,0.0,False,False,False,mostly_out,True,3.0,censored_untreated,11450,1,2015-01-17,2014,51,False,0,1,False,False,True,False,MartinLutherKingDay,0
 FOODS_3_003,CA_1,FOODS_3,FOODS,CA,11452,10,7,7,7,0,0,3.98,3.98,0.0,False,False,False,in_stock,False,10.0,observed,11450,2,2015-01-24,2014,52,False,0,0,False,False,False,False,,0
 FOODS_3_003,CA_1,FOODS_3,FOODS,CA,11501,12,7,7,7,0,0,3.98,3.98,0.0,False,False,False,in_stock,False,12.0,observed,11450,3,2015-01-31,2015,1,False,0,1,True,False,False,False,SuperBowl,6
 FOODS_3_003,CA_1,FOODS_3,FOODS,CA,11502,16,7,7,7,0,0,3.98,3.98,0.0,False,False,False,in_stock,False,16.0,observed,11450,4,2015-02-07,2015,2,False,0,0,False,False,False,False,,4

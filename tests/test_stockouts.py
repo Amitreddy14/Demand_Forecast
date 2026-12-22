@@ -5,6 +5,8 @@ from northfield.config import StockoutRules
 from northfield.data.stockouts import detect_stockouts
 
 RULES = StockoutRules(rate_window_days=28, min_history_days=14, p_threshold=0.001, max_stockout_run_days=20)
+NO_FORWARD = StockoutRules(rate_window_days=28, min_history_days=14, p_threshold=0.001, max_stockout_run_days=20,
+                           forward_history_fallback=False)
 
 
 def _run(series, listed=None, open_=None, rules=RULES):
@@ -29,8 +31,20 @@ def test_slow_seller_zero_run_is_normal():
 
 
 def test_run_without_enough_history_is_not_flagged():
-    res = _run([5] * 5 + [0] * 5)
+    res = _run([5] * 5 + [0] * 5, rules=NO_FORWARD)
     assert not res.stockout.any()
+
+
+def test_run_at_start_of_data_is_tested_against_the_weeks_after_it():
+    res = _run([5] * 5 + [0] * 5 + [5] * 30)          # only 5 days before the run, 30 after
+    assert res.stockout[0, 5:10].all()
+    assert res.n_runs_forward_history >= 1
+
+
+def test_run_with_no_history_on_either_side_is_left_alone():
+    res = _run([5] * 3 + [0] * 5 + [5] * 3)
+    assert not res.stockout.any()
+    assert res.n_runs_no_history >= 1
 
 
 def test_closed_day_is_transparent_and_never_flagged():

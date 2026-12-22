@@ -1,0 +1,23 @@
+{
+  "rows": 5864543,
+  "zero_share": 0.121,
+  "zero_share_by_category": {
+    "FOODS": 0.06,
+    "HOBBIES": 0.209,
+    "HOUSEHOLD": 0.153
+  },
+  "mean": 11.76,
+  "median": 5.0,
+  "percentiles": {
+    "75": 11.0,
+    "90": 25.0,
+    "99": 119.0,
+    "99.9": 373.0
+  },
+  "max": 6774.0,
+  "skewness": 20.1,
+  "series_used_for_variance_law": 29899,
+  "median_variance_to_mean": 2.08,
+  "variance_power_law_slope": 1.61,
+  "reading": "variance ~ mean^slope: 1 = Poisson, 2 = Gamma; between them = Tweedie with that power"
+}

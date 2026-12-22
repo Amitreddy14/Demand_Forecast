@@ -1,0 +1,84 @@
+[
+  {
+    "name": "val_1",
+    "origin_week": 11520,
+    "origin_start": "2015-06-13",
+    "first_target_start": "2015-06-20",
+    "last_target_start": "2015-09-05",
+    "series_scored": 28665,
+    "recorded_promo_share": 0.0757,
+    "true_promo_share": 0.0721,
+    "lost_demand_share": 0.0642,
+    "chain_closed_days": 0,
+    "events": [
+      "Eid al-Fitr",
+      "Father's day",
+      "IndependenceDay",
+      "LaborDay"
+    ]
+  },
+  {
+    "name": "val_2",
+    "origin_week": 11532,
+    "origin_start": "2015-09-05",
+    "first_target_start": "2015-09-12",
+    "last_target_start": "2015-11-28",
+    "series_scored": 29143,
+    "recorded_promo_share": 0.0749,
+    "true_promo_share": 0.0756,
+    "lost_demand_share": 0.0656,
+    "chain_closed_days": 0,
+    "events": [
+      "ColumbusDay",
+      "EidAlAdha",
+      "Halloween",
+      "Thanksgiving",
+      "VeteransDay"
+    ]
+  },
+  {
+    "name": "val_3",
+    "origin_week": 11544,
+    "origin_start": "2015-11-28",
+    "first_target_start": "2015-12-05",
+    "last_target_start": "2016-02-20",
+    "series_scored": 29175,
+    "recorded_promo_share": 0.0894,
+    "true_promo_share": 0.0851,
+    "lost_demand_share": 0.0712,
+    "chain_closed_days": 1,
+    "events": [
+      "Chanukah End",
+      "Christmas",
+      "LentStart",
+      "LentWeek2",
+      "MartinLutherKingDay",
+      "NewYear",
+      "OrthodoxChristmas",
+      "PresidentsDay",
+      "SuperBowl",
+      "ValentinesDay"
+    ]
+  },
+  {
+    "name": "test",
+    "origin_week": 11604,
+    "origin_start": "2016-02-20",
+    "first_target_start": "2016-02-27",
+    "last_target_start": "2016-05-14",
+    "series_scored": 30246,
+    "recorded_promo_share": 0.0759,
+    "true_promo_share": 0.0709,
+    "lost_demand_share": 0.0655,
+    "chain_closed_days": 0,
+    "events": [
+      "Cinco De Mayo",
+      "Easter",
+      "Mother's day",
+      "OrthodoxEaster",
+      "Pesach End",
+      "Purim End",
+      "StPatricksDay"
+    ]
+  }
+]

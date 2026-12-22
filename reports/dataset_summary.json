@@ -19,6 +19,7 @@
     "stockout": {
       "rate_window_days": 56,
       "min_history_days": 14,
+      "forward_history_fallback": true,
       "method": "empirical",
       "p_threshold": 0.001,
       "max_stockout_run_days": 56,
@@ -39,7 +40,7 @@
     "price": 6841121,
     "promotion": 3227,
     "promotion_item": 9686,
-    "stock_status": 7423647,
+    "stock_status": 7759598,
     "weekly_sales": 6719161,
     "weekly_panel": 6719161
   },
@@ -90,26 +91,27 @@
     ]
   },
   "stock_status_week_share": {
-    "in_stock": 0.8266,
-    "inactive": 0.1169,
-    "mostly_out": 0.0425,
-    "partial_stockout": 0.014
+    "in_stock": 0.8191,
+    "inactive": 0.1232,
+    "mostly_out": 0.0434,
+    "partial_stockout": 0.0142
   },
   "stockout": {
     "zero_runs_examined": 6613508,
-    "zero_runs_without_enough_history": 83264,
-    "flagged_runs": 119256,
+    "zero_runs_without_enough_history": 0,
+    "zero_runs_tested_on_following_weeks": 83264,
+    "flagged_runs": 122729,
     "flagged_run_length_days_quantiles": [
       4.0,
       12.0,
       37.0
     ],
-    "likely_stockout_days": 1973829,
-    "inactive_days": 5449818,
+    "likely_stockout_days": 2015058,
+    "inactive_days": 5744540,
     "censored_week_share_by_category": {
-      "FOODS": 0.1942,
-      "HOBBIES": 0.1386,
-      "HOUSEHOLD": 0.1643
+      "FOODS": 0.2036,
+      "HOBBIES": 0.145,
+      "HOUSEHOLD": 0.1698
     }
   },
   "promotion": {
@@ -124,9 +126,9 @@
       },
       "median_depth_in_promo_weeks": 0.20712652802467346,
       "uplift": {
-        "sku_stores_compared": 5272,
-        "median_ratio": 0.7817390099347632,
-        "share_with_lift": 0.37708649468892264
+        "sku_stores_compared": 5269,
+        "median_ratio": 0.7718446601941747,
+        "share_with_lift": 0.3710381476561017
       },
       "promo_week_share_by_category": {
         "FOODS": 0.0058,
@@ -145,9 +147,9 @@
       },
       "median_depth_in_promo_weeks": 0.25149697065353394,
       "uplift": {
-        "sku_stores_compared": 4779,
-        "median_ratio": 0.7758620689655172,
-        "share_with_lift": 0.3812513078049801
+        "sku_stores_compared": 4776,
+        "median_ratio": 0.7664135978484931,
+        "share_with_lift": 0.3756281407035176
       },
       "promo_week_share_by_category": {
         "FOODS": 0.0049,
@@ -166,9 +168,9 @@
       },
       "median_depth_in_promo_weeks": 0.3055555820465088,
       "uplift": {
-        "sku_stores_compared": 4091,
-        "median_ratio": 0.7763546798029556,
-        "share_with_lift": 0.3827914935223662
+        "sku_stores_compared": 4088,
+        "median_ratio": 0.7675787480063796,
+        "share_with_lift": 0.3776908023483366
       },
       "promo_week_share_by_category": {
         "FOODS": 0.0038,
