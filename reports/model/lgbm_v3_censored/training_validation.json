@@ -1,0 +1,74 @@
+{
+  "config": {
+    "name": "lgbm_v3_censored",
+    "train_window_weeks": 104,
+    "origin_step": 4,
+    "min_history_weeks": 52,
+    "holdout_origins": 1,
+    "num_boost_round": 150,
+    "early_stopping_rounds": null,
+    "drop_features": [],
+    "relative_target": true,
+    "censored": "impute",
+    "quantiles": [
+      0.05,
+      0.1,
+      0.9,
+      0.95
+    ],
+    "params": {
+      "objective": "tweedie",
+      "tweedie_variance_power": 1.1,
+      "metric": "l1",
+      "learning_rate": 0.1,
+      "num_leaves": 255,
+      "min_data_in_leaf": 100,
+      "feature_fraction": 0.8,
+      "bagging_fraction": 0.7,
+      "bagging_freq": 1,
+      "lambda_l2": 1.0,
+      "max_bin": 255,
+      "num_threads": 2,
+      "verbose": -1,
+      "seed": 20261223
+    }
+  },
+  "folds": [
+    {
+      "fold": "val_1",
+      "train_origins": 26,
+      "train_rows": 7354955,
+      "early_stop_rows": 323027,
+      "best_iteration": 150,
+      "train_seconds": 392.7,
+      "holdout_l1": 0.3906948184355393,
+      "censored_share": 0.1007,
+      "censored_raised_share": 0.4616,
+      "units_added_share": 0.0316
+    },
+    {
+      "fold": "val_2",
+      "train_origins": 26,
+      "train_rows": 7575660,
+      "early_stop_rows": 323474,
+      "best_iteration": 150,
+      "train_seconds": 337.5,
+      "holdout_l1": 0.37633932718939866,
+      "censored_share": 0.1009,
+      "censored_raised_share": 0.4601,
+      "units_added_share": 0.0315
+    },
+    {
+      "fold": "val_3",
+      "train_origins": 26,
+      "train_rows": 7773078,
+      "early_stop_rows": 326192,
+      "best_iteration": 150,
+      "train_seconds": 365.0,
+      "holdout_l1": 0.35649137994004737,
+      "censored_share": 0.1009,
+      "censored_raised_share": 0.4601,
+      "units_added_share": 0.0309
+    }
+  ]
+}

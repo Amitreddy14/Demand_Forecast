@@ -60,6 +60,7 @@ def main():
     ap.add_argument("--drop", default="", help="comma-separated feature-name prefixes to drop (ablation)")
     ap.add_argument("--label", default="")
     ap.add_argument("--relative", action="store_true", help="predict units / own recent level")
+    ap.add_argument("--censored", default="none", choices=["none", "drop", "impute"])
     ap.add_argument("--curve", default="", help="comma-separated tree counts to score (learning curve)")
     a = ap.parse_args()
     t0 = time.time()
@@ -73,9 +74,10 @@ def main():
     params.update({k: parse(v) for k, v in (s.split("=", 1) for s in a.set)})
     cfg = ModelConfig(name="exp", num_boost_round=a.rounds, params=params,
                       early_stopping_rounds=(10 ** 6 if a.curve else ModelConfig().early_stopping_rounds),
-                      drop_features=tuple(p for p in a.drop.split(",") if p), relative_target=a.relative)
+                      drop_features=tuple(p for p in a.drop.split(",") if p), relative_target=a.relative,
+                      censored=a.censored)
     fold = {f.name: f for f in make_folds(len(w.weeks))}[a.fold]
-    booster, pred, info = train_fold(w, hist, fold, cfg, log=lambda *_: None)
+    booster, pred, info = train_fold(w, hist, fold, cfg, log=lambda *m: print(*m, flush=True))
     base = baseline_frame(w, hist, fold, dt, tp)
     df = base.merge(pred[["series_idx", "target_week", "pred"]], on=["series_idx", "target_week"], validate="one_to_one")
     p = df["promo_recorded"]

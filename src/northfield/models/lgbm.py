@@ -14,7 +14,7 @@ Early stopping watches mean absolute error, the quantity WMAPE sums.
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import lightgbm as lgb
 import numpy as np
@@ -35,6 +35,12 @@ class ModelConfig:
     early_stopping_rounds: int | None = 100  # None = fixed number of trees, chosen on the validation folds
     drop_features: tuple = ()               # feature-name prefixes left out (ablation tests)
     relative_target: bool = False           # predict units / the product's own recent level (scale-free)
+    # Lost sales: weeks whose recorded end-of-week stock is zero are "censored" (true demand >= sales).
+    # "none" = train on sales as recorded; "drop" = leave censored weeks out of training;
+    # "impute" = two passes: learn from uncensored weeks, set each censored label to max(sold, predicted).
+    censored: str = "none"
+    # extra LightGBM quantile models trained on the same rows/labels (for prediction intervals)
+    quantiles: tuple = ()
     params: dict = field(default_factory=lambda: {
         "objective": "tweedie", "tweedie_variance_power": 1.5, "metric": "l1",
         "learning_rate": 0.1, "num_leaves": 255, "min_data_in_leaf": 100,
@@ -94,6 +100,7 @@ def feature_matrix(w: Wide, hist: dict, origins: list[int], drop: tuple = (), re
             y = np.empty(n, np.float32)
             keys = {k: np.empty(n, np.int64) for k in ("series_idx", "origin_week", "target_week", "horizon")}
             scale = np.empty(n, np.float32)
+            censored = np.empty(n, bool)
         m = len(d)
         for j, c in enumerate(feats):
             col = d[c]
@@ -105,6 +112,8 @@ def feature_matrix(w: Wide, hist: dict, origins: list[int], drop: tuple = (), re
             X[pos:pos + m, j] = v
         y[pos:pos + m] = d["target"].to_numpy(np.float32)
         scale[pos:pos + m] = sc
+        t_idx = np.searchsorted(w.weeks, d["target_week"].to_numpy())
+        censored[pos:pos + m] = w.on_hand[d["series_idx"].to_numpy(), t_idx] == 0
         for k in keys:
             keys[k][pos:pos + m] = d[k].to_numpy()
         pos += m
@@ -112,6 +121,7 @@ def feature_matrix(w: Wide, hist: dict, origins: list[int], drop: tuple = (), re
     assert pos == n, (pos, n)
     keys = pd.DataFrame(keys)
     keys["scale"] = scale
+    keys["censored"] = censored               # recorded zero stock at the end of the target week
     return X, y, keys, feats, cats
 
 
@@ -121,6 +131,25 @@ def train_fold(w: Wide, hist: dict, fold: Fold, cfg: ModelConfig, log=print):
     t0 = time.time()
     rel = cfg.relative_target
     Xtr, ytr, ktr, feats, cats = feature_matrix(w, hist, tr_o, cfg.drop_features, rel)
+    cens = ktr["censored"].to_numpy()
+    info_extra = {"censored_share": round(float(cens.mean()), 4)}
+    if cfg.censored == "drop":
+        keep = ~cens
+        Xtr, ytr, ktr = Xtr[keep], ytr[keep], ktr[keep].reset_index(drop=True)
+    elif cfg.censored == "impute":
+        lab1, wt1 = _target(ytr[~cens], ktr[~cens], rel)
+        d1 = lgb.Dataset(Xtr[~cens], label=lab1, weight=wt1, feature_name=feats, categorical_feature=cats,
+                         params=cfg.params)
+        b1 = lgb.train(cfg.params, d1, num_boost_round=cfg.num_boost_round)
+        del d1, lab1, wt1
+        p1 = b1.predict(Xtr[cens]) * (ktr.loc[cens, "scale"].to_numpy() if rel else 1.0)
+        raised = p1 > ytr[cens]
+        info_extra.update({"censored_raised_share": round(float(raised.mean()), 4),
+                           "units_added_share": round(float(np.maximum(p1 - ytr[cens], 0).sum() / ytr.sum()), 4)})
+        ytr = ytr.copy()
+        ytr[cens] = np.maximum(ytr[cens], p1).astype(np.float32)
+        log(f"[{fold.name}] censored weeks {cens.mean():.1%} of training rows; {raised.mean():.0%} raised; "
+            f"+{info_extra['units_added_share']:.1%} units")
     lab, wt = _target(ytr, ktr, rel)
     dtr = lgb.Dataset(Xtr, label=lab, weight=wt, feature_name=feats, categorical_feature=cats,
                       free_raw_data=True, params=cfg.params)   # bin with the same settings as training
@@ -143,11 +172,27 @@ def train_fold(w: Wide, hist: dict, fold: Fold, cfg: ModelConfig, log=print):
         booster.best_iteration = cfg.num_boost_round
     log(f"[{fold.name}] best iteration {booster.best_iteration} | trained in {time.time() - t1:.0f}s")
     out = kf.copy()
+    mult = kf["scale"].to_numpy() if rel else 1.0
     raw = booster.predict(Xf, num_iteration=booster.best_iteration)
-    out["pred"] = np.clip(raw * (kf["scale"].to_numpy() if rel else 1.0), 0, None)
+    out["pred"] = np.clip(raw * mult, 0, None)
+    if cfg.quantiles:
+        # Quantile loss re-estimates a weighted percentile in every leaf after every tree, so it is
+        # ~5x slower per row than Tweedie. Interval edges need far fewer rows than the mean, and the
+        # conformal step recalibrates them anyway: train on a fixed random 25% of the training rows.
+        sub = np.sort(np.random.default_rng(cfg.params["seed"]).choice(n_tr, n_tr // 4, replace=False))
+        dq = dtr.subset(sub)
+    for q in cfg.quantiles:
+        # pinball loss is scale-homogeneous: on (units / level) weighted by level it equals pinball on units
+        qp = {**cfg.params, "objective": "quantile", "alpha": q, "metric": "quantile",
+              "num_leaves": 127, "min_data_in_leaf": 200}
+        tq = time.time()
+        bq = lgb.train(qp, dq, num_boost_round=cfg.num_boost_round)
+        out[f"q{int(round(q * 100)):02d}"] = np.clip(bq.predict(Xf) * mult, 0, None)
+        log(f"[{fold.name}] quantile {q:.2f} trained in {time.time() - tq:.0f}s")
     info = {"fold": fold.name, "train_origins": len(tr_o), "train_rows": n_tr, "early_stop_rows": len(yes),
             "best_iteration": booster.best_iteration, "train_seconds": round(time.time() - t1, 1),
-            "holdout_l1": float(booster.best_score["holdout"]["l1"]) if booster.best_score else None}
+            "holdout_l1": float(booster.best_score["holdout"]["l1"]) if booster.best_score else None,
+            **info_extra}
     return booster, out, info
 
 
@@ -174,4 +219,11 @@ CONFIGS = {
     # 150 trees chosen on the validation learning curves (early stopping on one holdout week over-trained)
     "v2": ModelConfig(name="lgbm_v2_relative", num_boost_round=150, early_stopping_rounds=None,
                       relative_target=True, params={**_V1_PARAMS, "tweedie_variance_power": 1.1}),
+    # v3 (23 Dec): v2 + lost-sales handling. Weeks with recorded zero end-of-week stock are censored;
+    # a first pass learns from uncensored weeks and each censored label becomes max(sold, predicted).
+    "v3": ModelConfig(name="lgbm_v3_censored", num_boost_round=150, early_stopping_rounds=None,
+                      relative_target=True, censored="impute",
+                      params={**_V1_PARAMS, "tweedie_variance_power": 1.1}),
 }
+# v3 plus the quantile models used for the 80% and 90% prediction intervals
+CONFIGS["v3q"] = replace(CONFIGS["v3"], quantiles=(0.05, 0.10, 0.90, 0.95))

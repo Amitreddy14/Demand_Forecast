@@ -81,8 +81,10 @@ def main():
         fold = folds[name]
         booster, pred, info = train_fold(w, data.hist, fold, cfg)
         base = baseline_frame(w, data.hist, fold, data.demand_true, data.true_promo)
-        df = base.merge(pred[["series_idx", "target_week", "pred"]], on=["series_idx", "target_week"], how="left",
-                        validate="one_to_one")
+        qcols = [c for c in pred.columns if c.startswith("q") and c[1:].isdigit()]
+        pred = pred.rename(columns={"scale": "model_scale"})       # `scale` in the baseline frame is the MASE scale
+        df = base.merge(pred[["series_idx", "target_week", "pred", "model_scale"] + qcols],
+                        on=["series_idx", "target_week"], how="left", validate="one_to_one")
         if df["pred"].isna().any():
             raise RuntimeError(f"{int(df['pred'].isna().sum())} scored rows have no model prediction")
         df = df.rename(columns={"pred": cfg.name})

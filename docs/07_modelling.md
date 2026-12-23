@@ -1,6 +1,6 @@
 # 07 — Modelling (Objective 5)
 
-Status: v0.3, 23 Dec 2026 — LightGBM v2 beats every baseline on the validation folds; lost-sales handling and intervals next
+Status: v0.4, 23 Dec 2026 — v3 (lost-sales handling) is the working model; calibrated 80%/90% intervals; cost analysis. Final test score next
 Run: `python scripts/run_baselines.py` → `reports/backtest/` (target_profile.json, folds.json, baseline_metrics.csv, baseline_summary.json), `reports/figures/10_baselines_by_horizon.png`
 Code: `src/northfield/evaluation/` (folds, metrics, baselines) · Tests: `tests/test_evaluation.py`
 
@@ -111,10 +111,83 @@ Run: `python scripts/run_model.py --config v2` (about 7 minutes for the 3 valida
 
 **Open issue: lost sales.** Against true demand the model is biased −9.1% (promoted weeks −15.8%), because it learns from recorded sales that stock-outs cut short. This matters for ordering: a forecast of sales repeats last period's stock-outs. Next step (v3): treat weeks with recorded zero stock as censored when training, using only data a retailer has.
 
-## 5. Next
+## 5. Lost-sales handling (v3, the working model)
 
-1. v3: lost-sales handling (censored training weeks), judged on true-demand bias without losing recorded-sales accuracy.
-2. Small tuning sweep (leaves, rows per leaf, learning rate) on the validation folds.
-3. Quantile models (10/90 and 5/95) and calibration of the 80% and 90% intervals on the validation folds.
-4. Over- vs under-forecast cost (newsvendor view), and what interval level to order against.
-5. Final test score, once: WMAPE, bias, MASE, pinball loss, coverage and width; promo vs non-promo; by horizon; recorded sales and true demand. Then the model card.
+Run: `python scripts/run_model.py --config v3` (`v3q` also trains the interval models) → `reports/model/lgbm_v3_censored/`.
+
+**Problem.** Recorded sales stop at what was on the shelf. v2 learns from them and is biased −9.1% against true demand (−15.8% in promotion weeks). A forecast of sales repeats last period's stock-outs when used for ordering.
+
+**Signal a retailer has.** The recorded end-of-week stock count. A zero count marks a censored week (true demand ≥ sales); it is right in 89% of cases and catches 97% of true stock-out weeks (docs/06, finding 12). 10.1% of training rows are censored.
+
+**Method: two-pass fill-in.** Pass 1 trains on uncensored weeks only. Each censored week's label becomes max(sold, pass-1 prediction): 46% of censored weeks are raised, adding 3.2% units to training. Pass 2 trains on all weeks with these labels. Uses only retailer data; true demand is never used in training.
+
+| Option (one-third sample, 3 folds) | WMAPE recorded | Bias recorded | Bias vs true demand |
+|---|---|---|---|
+| v2, no treatment | 0.379 | −2.8% | −9.3% |
+| Drop censored weeks | 0.380 | −2.4% | −9.0% (dropping removes the strongest weeks: censoring is linked to high demand) |
+| **Two-pass fill-in** | 0.382 | +0.3% | **−6.4%** |
+
+**Full data, validation folds:**
+
+| Measure | v3 | v2 | Promotion rule |
+|---|---|---|---|
+| WMAPE vs recorded sales | 0.376 | 0.373 | 0.419 |
+| Bias vs recorded sales (all / promo weeks) | **+0.6% / −0.2%** | −2.5% / −4.9% | +2.7% / −5.2% |
+| WMAPE vs true demand | **0.367** | 0.368 | 0.408 |
+| Bias vs true demand (all / promo weeks) | **−6.2% / −11.7%** | −9.1% / −15.8% | −4.2% / −16.1% |
+| WMAPE 1–4 / 5–8 / 9–12 weeks (recorded) | 0.351 / 0.378 / 0.399 | 0.348 / 0.375 / 0.396 | 0.390 / 0.423 / 0.444 |
+| MASE (recorded) | 0.81 | 0.81 | 0.87 |
+
+**Decision:** v3 is the working model. Against true demand, which drives ordering, it is as accurate as v2 and a third less biased; against recorded sales its bias is almost exactly zero. It costs +0.003 WMAPE on recorded sales, because the forecast correctly sits above sales in weeks when shelves ran empty. The remaining −6% against true demand cannot be removed with weekly stock counts alone (history features are also built from capped sales); daily on-shelf data would close more of it.
+
+## 6. Prediction intervals (80% and 90%)
+
+Run: `python scripts/run_model.py --config v3q` then `python scripts/run_intervals.py` → `reports/model/intervals/` (interval_metrics_validation.csv, calibration_factors.json, pinball_validation.csv), figure 12. Code: `src/northfield/models/intervals.py` · Tests: `tests/test_intervals.py`.
+
+**Method: conformalized quantile regression (CQR).**
+1. Four LightGBM quantile models (5th, 10th, 90th, 95th percentile) trained on the v3 rows and labels. The 80% band is 10th–90th, the 90% band 5th–95th. Quantile loss is about 5× slower per row than Tweedie, so these use a fixed random 25% of training rows (1.8–1.9M) and 127-leaf trees; calibration corrects what this costs.
+2. Calibration: for each validation fold, measure how far actuals fall outside the raw band on the *other* folds, in units of the product's level; widen or narrow the band by the conformal quantile of that distance. One factor per group: horizon band × product size (from the level at the forecast origin) × promo / non-promo, 24 groups. Calibrated on recorded sales (what a retailer can observe).
+
+**Results (each validation fold calibrated on the other two):**
+
+| | 80% raw | **80% calibrated** | 90% raw | **90% calibrated** |
+|---|---|---|---|---|
+| Coverage, recorded sales | 76.8% | **80.0%** | 85.7% | **90.0%** |
+| Coverage, promotion weeks | 73.9% | **80.2%** | 84.2% | **90.1%** |
+| Coverage, fast sellers (50+/wk) | 69.0% | **80.2%** | 80.2% | **90.1%** |
+| Coverage, slow sellers (<2/wk) | 76.2% | **79.8%** | 80.4% | **90.0%** |
+| Coverage, 1–4 / 5–8 / 9–12 weeks ahead | 77.3 / 77.0 / 76.1% | **80.0 / 79.9 / 80.0%** | 85.9 / 85.8 / 85.4% | **90.0 / 90.0 / 90.0%** |
+| Coverage vs true demand | 76.0% | 79.1% | 85.1% | 89.3% |
+| Mean band width (units/week) | 10.8 | 11.9 | 14.1 | 15.6 |
+| Band width ÷ actual sales | 1.05 | 1.16 | 1.37 | 1.51 |
+
+A single calibration factor gave 80% on average but 69% for the fastest sellers and 76% in promotion weeks; the per-group factors make the stated level hold for each kind of product-week. Coverage against true demand is about 1 point lower, because stock-outs cap the recorded sales the bands are calibrated on.
+
+**Width vs coverage (the brief's trade-off).** The 90% band is 31% wider than the 80% band (15.6 vs 11.9 units per product-store-week) for 10 points more coverage. Which to use depends on the cost of a miss (section 7): for most of the range the top of the 80% band (90th percentile) is the cheaper stock level; the 90% band suits high-margin, low-holding-cost lines. Bands are wide at single product-store-week level (about 1.2× weekly sales); they narrow when added up to store or category.
+
+## 7. Over- vs under-forecast cost
+
+Run: `python scripts/run_cost.py` → `reports/model/cost/` (cost_validation.csv, cost_by_promo_validation.csv, cost_sensitivity_validation.csv, error_direction_validation.json), figure 13.
+
+**View.** Single-week newsvendor, scored against true demand: a lost sale costs the margin (assumed 30% of price); an excess unit costs a week of holding and waste (assumed 8% of price for food, 3% otherwise). The cost-optimal stock is the demand quantile at the critical ratio Cu / (Cu + Co), 0.79 for food and 0.91 otherwise. It is a forecast-quality cost proxy, not an inventory simulation: excess stock carrying into the next week is ignored. Northfield has given no unit costs, so a sensitivity grid is reported.
+
+**Error direction (share of true demand, validation).** Promotion rule: 18.3% over-forecast units, 22.5% under. Model v3 mean: 15.3% over, 21.4% under. The model misses less in both directions.
+
+**Results (default costs, validation folds, each fold's bands calibrated on the other two):**
+
+| Stocking policy | Cost index | Fill rate |
+|---|---|---|
+| Promotion rule, stock the forecast | 130 | 77% |
+| Promotion rule × 1.45 (best buffer, tuned on the scored weeks: an advantage) | **100** | 89% |
+| Model v3, stock the mean forecast | 119 | 79% |
+| **Model v3, stock to the 90th percentile (top of 80% band)** | **79** | **94%** |
+| Model v3, stock to the 95th percentile (top of 90% band) | 87 | 96% |
+
+Against the baseline with its best buffer, stocking to the model's 90th percentile costs **21% less** with a higher fill rate (94% vs 89%); in promotion weeks also 21% less (fill 92% vs 86%). Across 9 margin / holding combinations (margin 20–40%, holding 3–15%) the best model policy costs 2–30% less than the buffered baseline in every case. The gain is smallest where the optimal stock level is near the 70th percentile, which the model does not yet produce; training the quantile at the business's own critical ratio is a cheap improvement.
+
+## 8. Next
+
+1. Small tuning sweep on the validation folds (leaves, rows per leaf, learning rate), on the user's laptop (24 cores) to keep it quick.
+2. Final test score, once: WMAPE, bias, MASE, pinball, coverage and width; promo vs non-promo; by horizon; recorded sales and true demand; cost.
+3. Model card (intended use, data, metrics, limits).
+4. Objective 6: API, Docker, dashboard and planner agent; Objective 7: business readout.
