@@ -172,8 +172,13 @@ def build_features(w: Wide, hist: dict[str, np.ndarray], origins: list[int], hor
             d["target"] = w.y[s, t]
             frames.append(pd.DataFrame(d))
     out = pd.concat(frames, ignore_index=True)
-    out["event_names"] = out["event_names"].astype("category")
+    # fixed categories (every week's event label), so codes are identical across separate calls
+    out["event_names"] = pd.Categorical(out["event_names"], categories=event_categories(w))
     return out
+
+
+def event_categories(w: Wide) -> list[str]:
+    return sorted(set(w.week_meta["event_names"].astype(str)))
 
 
 ID_COLUMNS = ["series_idx", "origin_week", "target_week", "target"]

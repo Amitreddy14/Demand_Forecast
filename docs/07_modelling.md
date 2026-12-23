@@ -1,6 +1,6 @@
 # 07 — Modelling (Objective 5)
 
-Status: v0.2, 21 Dec 2026 — target check, backtest design and baselines re-run on the audited dataset; LightGBM model next
+Status: v0.3, 23 Dec 2026 — LightGBM v2 beats every baseline on the validation folds; lost-sales handling and intervals next
 Run: `python scripts/run_baselines.py` → `reports/backtest/` (target_profile.json, folds.json, baseline_metrics.csv, baseline_summary.json), `reports/figures/10_baselines_by_horizon.png`
 Code: `src/northfield/evaluation/` (folds, metrics, baselines) · Tests: `tests/test_evaluation.py`
 
@@ -68,10 +68,53 @@ A WMAPE near 0.4 is typical at single product-store-week level; error falls when
 
 **Effect of the 21 Dec data audit:** before it, baseline WMAPE was about 0.53 and zero weeks 25%. The drop to about 0.42 comes from no longer scoring weeks when the product was not on sale (they were zeros the baselines could not predict) and from cleaner promotion effects. Comparisons between methods stay the same: the promotion rule is still the bar.
 
-## 4. Next
+## 4. The model: global LightGBM (v2)
 
-1. LightGBM global model, Tweedie loss, the 45 features from docs/06; trained per fold on origins every 4 weeks.
-2. Tune the Tweedie power and a few tree settings on the validation folds.
-3. Feature importance and a test that drops the promotion features, to measure their value.
-4. Quantile models (10/90 and 5/95) and calibration of the 80% and 90% intervals.
-5. Final test score: WMAPE, bias, MASE, pinball loss, interval coverage and width; promo vs non-promo; by horizon; against recorded sales and true demand; over- vs under-forecast cost.
+Run: `python scripts/run_model.py --config v2` (about 7 minutes for the 3 validation folds, peak memory 3.6 GB) → `reports/model/lgbm_v2_relative/` (metrics_validation.csv, feature_importance_validation.csv, training_validation.json), `reports/figures/11_model_vs_baselines_validation.png`. Code: `src/northfield/models/lgbm.py` · Tests: `tests/test_model.py` · Experiment log: `reports/model/experiments.jsonl`, `scripts/experiment.py`.
+
+**What it is.** One gradient-boosted tree model for all 30,490 product-stores and all 12 horizons, using the 45 features of docs/06 plus the product's own level. For each fold it is trained on forecast origins every 4 weeks over the 2 years before the fold (7.4–7.8M rows), with every training target week before the fold's origin.
+
+**Settings (v2) and why:**
+
+| Setting | Value | Why |
+|---|---|---|
+| Target | Units ÷ the product's own recent level (13-week in-stock mean, floored at 0.5), multiplied back after prediction; rows weighted by that level | Trees cannot predict above what they saw in training; a relative target carries growth and lets one model serve slow and fast sellers. Weighting keeps the loss in units, so fast sellers count more, as in WMAPE |
+| Loss | Tweedie, variance power 1.1 | Zero-heavy counts (docs/07 section 1). Power 1.1 keeps forecast totals in balance with actual totals; 1.5 under-forecast by about 1% even on its own training data |
+| Trees | 150 at learning rate 0.1, 255 leaves, min 100 rows per leaf, 80% features / 70% rows per tree | Chosen on the validation learning curves (below) |
+| Categorical inputs | store, department, category, region, promotion mechanic, event name | LightGBM handles categories natively; codes fixed across all builds |
+
+**How the settings were chosen (one-third sample of product-stores, the 3 validation folds):**
+
+| Experiment | WMAPE | Bias | Finding |
+|---|---|---|---|
+| v1: raw units, power 1.5, early stopping on the latest training origin (3,000 trees; val_3 only) | 0.393 | −8.7% | Early stopping on one recent week kept adding trees while the forecast got worse |
+| Same, 250 trees (3 folds) | 0.380 | −3.6% | Error and bias rise with every tree after about 250 in all 3 folds |
+| Power 1.2 / 1.05 instead of 1.5 (1,000 trees, val_3) | 0.389 / 0.391 vs 0.386 | −4.5% / −4.8% vs −5.6% | Lower power: slightly better bias, slightly worse error |
+| **Relative target, power 1.1, 150 trees (v2)** | **0.379** | **−3.0%** | Best error and bias; promotion weeks 0.382 |
+| v2 without the promotion calendar | 0.400 | −2.1% | Promotion weeks: WMAPE 0.463 and bias −31% (with it: 0.382 and −5%) |
+
+**Results (full data, validation folds pooled; scored on exactly the baseline rows):**
+
+| Measure | v2 model | Promotion rule | v1 model | Target |
+|---|---|---|---|---|
+| WMAPE | **0.373** | 0.419 | 0.380 | Beat 0.419: met (11% lower) |
+| WMAPE, promoted weeks | **0.369** | 0.400 | 0.379 | Met (8% lower) |
+| WMAPE 1–4 / 5–8 / 9–12 weeks ahead | **0.348 / 0.375 / 0.396** | 0.390 / 0.423 / 0.444 | — | Met at every horizon (figure 11) |
+| Bias | **−2.5%** | +2.7% | −5.8% | Within ±5%: met |
+| Bias, promoted weeks | **−4.9%** | −5.2% | −9.4% | Met |
+| MASE | **0.81** | 0.87 | 0.81 | — |
+| By fold (WMAPE) | 0.372 / 0.371 / 0.377 | 0.404 / 0.430 / 0.423 | 0.380 / 0.376 / 0.383 | Every fold |
+| By category (WMAPE) | FOODS 0.359, HOUSEHOLD 0.384, HOBBIES 0.447 | 0.414 / 0.416 / 0.463 | — | Every category |
+| By store (WMAPE) | 0.351–0.396 | 0.393–0.442 | — | Every store |
+
+**What the model relies on** (share of total gain, mean of 3 folds): promotion mechanic 20%, 52-week level 11%, store-department level 7%, same product across stores 6%, recent in-stock level 4%, store 4%, on-promotion flag 4%, event name 3%, price vs recent price 3%. With the level factored out, the model spends most of its splits on what moves sales away from normal: promotions, price and events.
+
+**Open issue: lost sales.** Against true demand the model is biased −9.1% (promoted weeks −15.8%), because it learns from recorded sales that stock-outs cut short. This matters for ordering: a forecast of sales repeats last period's stock-outs. Next step (v3): treat weeks with recorded zero stock as censored when training, using only data a retailer has.
+
+## 5. Next
+
+1. v3: lost-sales handling (censored training weeks), judged on true-demand bias without losing recorded-sales accuracy.
+2. Small tuning sweep (leaves, rows per leaf, learning rate) on the validation folds.
+3. Quantile models (10/90 and 5/95) and calibration of the 80% and 90% intervals on the validation folds.
+4. Over- vs under-forecast cost (newsvendor view), and what interval level to order against.
+5. Final test score, once: WMAPE, bias, MASE, pinball loss, coverage and width; promo vs non-promo; by horizon; recorded sales and true demand. Then the model card.

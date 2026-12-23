@@ -23,16 +23,11 @@ sys.path.insert(0, str(ROOT / "src"))
 from northfield.evaluation.baselines import BASELINES, baseline_frame  # noqa: E402
 from northfield.evaluation.folds import make_folds  # noqa: E402
 from northfield.evaluation.metrics import summarise  # noqa: E402
-from northfield.features.build import history_matrices, to_wide  # noqa: E402
+from northfield.evaluation.inputs import load_inputs  # noqa: E402
 
 PROC = ROOT / "data" / "processed"
 OUT = ROOT / "reports" / "backtest"
 FIG = ROOT / "reports" / "figures"
-COLS = ["sku_id", "store_id", "dept_id", "category_id", "region_id", "week_id", "week_start", "is_partial_week",
-        "listed_days", "units_sold_observed", "on_hand_units", "sell_price", "regular_price", "promo_mechanic",
-        "is_promo", "promo_depth", "snap_days", "weeks_since_launch", "fiscal_week", "n_events", "event_names",
-        "has_sporting_event", "has_cultural_event", "has_national_event", "has_religious_event",
-        "chain_closed_days", "demand_true", "true_is_promo", "is_ranged"]
 
 
 def target_profile(p: pd.DataFrame) -> dict:
@@ -76,22 +71,12 @@ def fold_profile(w, fold, demand_true, true_promo) -> dict:
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    p = pd.read_parquet(PROC / "weekly_panel_final.parquet", columns=COLS)
-    p = p[~p["is_partial_week"]].reset_index(drop=True)
-    profile = target_profile(p)
+    data = load_inputs(PROC / "weekly_panel_final.parquet", keep_panel=True)
+    profile = target_profile(data.panel)
     (OUT / "target_profile.json").write_text(json.dumps(profile, indent=2))
     print("target:", {k: profile[k] for k in ["zero_share", "skewness", "variance_power_law_slope"]})
-
-    w = to_wide(p)
-    key = pd.MultiIndex.from_frame(w.series[["sku_id", "store_id"]])
-    r = key.get_indexer(pd.MultiIndex.from_arrays([p["sku_id"].astype(str), p["store_id"].astype(str)]))
-    c = np.searchsorted(w.weeks, p["week_id"].to_numpy())
-    demand_true = np.full(w.y.shape, np.nan, np.float32)
-    demand_true[r, c] = p["demand_true"].to_numpy(np.float32)
-    true_promo = np.zeros(w.y.shape, bool)
-    true_promo[r, c] = p["true_is_promo"].to_numpy(bool)
-    del p
-    hist = history_matrices(w)
+    w, hist, demand_true, true_promo = data.w, data.hist, data.demand_true, data.true_promo
+    data.panel = None
 
     folds = make_folds(len(w.weeks))
     (OUT / "folds.json").write_text(json.dumps([fold_profile(w, f, demand_true, true_promo) for f in folds], indent=2))

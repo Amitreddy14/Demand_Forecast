@@ -2,6 +2,7 @@
 data/raw/
 data/interim/
 data/processed/
+data/predictions/
 
 # Python
 __pycache__/
@@ -13,6 +14,7 @@ venv/
 
 # Models and run artefacts
 models/*.pkl
+models/*.txt
 mlruns/
 
 # Editors / OS
