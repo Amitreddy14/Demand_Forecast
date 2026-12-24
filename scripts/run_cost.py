@@ -25,10 +25,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from northfield.evaluation.inputs import load_inputs  # noqa: E402
 from northfield.models import intervals as iv  # noqa: E402
+from northfield.models.lgbm import CONFIGS, FINAL  # noqa: E402
 
-MODEL = "lgbm_v3_censored"
 PRED = ROOT / "data" / "predictions"
-OUT = ROOT / "reports" / "model" / "cost"
+MODEL, OUT = None, None          # set from --model in main(); outputs in reports/model/<model>/cost
 MARGIN = 0.30                                    # gross margin on a lost sale
 HOLDING = {"FOODS": 0.08, "HOUSEHOLD": 0.03, "HOBBIES": 0.03}   # weekly holding + waste on an excess unit
 
@@ -39,9 +39,9 @@ def policies(df: pd.DataFrame, factors: dict) -> dict:
     return {
         "Promotion rule (best baseline): stock the forecast": df["promo_rule"].to_numpy(float),
         "13-week average: stock the forecast": df["mean_13"].to_numpy(float),
-        "Model v3: stock the mean forecast": df[MODEL].to_numpy(float),
-        "Model v3: stock to 90th percentile (top of 80% band)": hi80,
-        "Model v3: stock to 95th percentile (top of 90% band)": hi90,
+        "Model: stock the mean forecast": df[MODEL].to_numpy(float),
+        "Model: stock to 90th percentile (top of 80% band)": hi80,
+        "Model: stock to 95th percentile (top of 90% band)": hi90,
     }
 
 
@@ -64,11 +64,14 @@ def cost_table(df, price, pol, margin, holding):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--test", action="store_true")
+    ap.add_argument("--model", default=CONFIGS[FINAL].name, help="model name (prediction files in data/predictions)")
     a = ap.parse_args()
+    global MODEL, OUT
+    MODEL, OUT = a.model, ROOT / "reports" / "model" / a.model / "cost"
     OUT.mkdir(parents=True, exist_ok=True)
     folds = ["test"] if a.test else ["val_1", "val_2", "val_3"]
     df = iv.add_groups(pd.concat([pd.read_parquet(PRED / f"{MODEL}_{f}.parquet") for f in folds], ignore_index=True))
-    factors = json.loads((ROOT / "reports/model/intervals/calibration_factors.json").read_text())
+    factors = json.loads((ROOT / "reports/model" / MODEL / "intervals/calibration_factors.json").read_text())
     if not a.test:
         # validation: each fold's bands use factors fitted on the other folds (no self-calibration)
         parts = []

@@ -48,3 +48,52 @@ def test_train_fold_predicts_every_scored_row_in_units():
     expected = sum(int(w.listed[:, fold.origin + k].sum()) for k in range(1, 13))
     assert len(pred) == expected and (pred["pred"] >= 0).all() and np.isfinite(pred["pred"]).all()
     assert info["best_iteration"] == 5
+
+
+def test_v3_settings_unchanged_so_earlier_results_reproduce():
+    from northfield.models.lgbm import quantile_params
+    v3q = CONFIGS["v3q"]
+    assert v3q.impute_params is None and v3q.quantile_params is None and v3q.num_boost_round == 150
+    qp = quantile_params(v3q)
+    assert qp["num_leaves"] == 127 and qp["min_data_in_leaf"] == 200 and qp["learning_rate"] == 0.1
+    assert qp["objective"] == "quantile"
+
+
+def test_fill_in_pass_and_quantiles_use_their_own_settings(monkeypatch):
+    import lightgbm as lgb
+    from dataclasses import replace
+    calls = []
+    real = lgb.train
+
+    def spy(params, ds, num_boost_round=100, **kw):
+        calls.append((params.get("objective"), params.get("learning_rate"), num_boost_round))
+        return real(params, ds, num_boost_round=num_boost_round, **kw)
+    monkeypatch.setattr(lgb, "train", spy)
+    w = to_wide(_toy_panel(S=8, W=80))
+    h = history_matrices(w)
+    fold = make_folds(80, horizon=12, n_validation=0)[0]
+    small = {"num_threads": 1, "min_data_in_leaf": 5}
+    cfg = replace(CONFIGS["v4q"], num_boost_round=4, impute_rounds=2, quantile_rounds=3, min_history_weeks=40,
+                  params={**CONFIGS["v4q"].params, **small},
+                  impute_params={**CONFIGS["v4q"].impute_params, **small},
+                  quantile_params={**CONFIGS["v4q"].quantile_params, **small})
+    _, pred, _ = train_fold(w, h, fold, cfg, log=lambda *_: None)
+    assert calls[0] == ("tweedie", 0.1, 2)          # fill-in pass: v3 settings
+    assert calls[1] == ("tweedie", 0.03, 4)         # main model: tuned settings
+    assert all(c == ("quantile", 0.1, 3) for c in calls[2:]) and len(calls) == 6
+    assert {"q05", "q10", "q90", "q95"} <= set(pred.columns)
+
+
+def test_v4_matches_the_tuning_winner():
+    import pytest
+    from pathlib import Path
+    f = Path(__file__).resolve().parents[1] / "reports/model/tuning/ranking_stage2.csv"
+    if not f.exists():
+        pytest.skip("tuning results not present")
+    top = pd.read_csv(f).query("eligible").sort_values("wmape").iloc[0]
+    cfg = CONFIGS["v4"]
+    assert top["trial"] != "v3" and cfg.num_boost_round == int(top["trees"])
+    for k in ("num_leaves", "min_data_in_leaf", "learning_rate", "feature_fraction", "bagging_fraction",
+              "lambda_l2", "tweedie_variance_power"):
+        assert cfg.params[k] == pytest.approx(float(top[k])), k
+    assert cfg.impute_params == CONFIGS["v3"].params and cfg.impute_rounds == CONFIGS["v3"].num_boost_round

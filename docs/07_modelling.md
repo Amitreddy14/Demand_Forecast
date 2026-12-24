@@ -1,6 +1,6 @@
 # 07 — Modelling (Objective 5)
 
-Status: v0.4, 23 Dec 2026 — v3 (lost-sales handling) is the working model; calibrated 80%/90% intervals; cost analysis. Final test score next
+Status: v0.5, 24 Dec 2026 — tuning done; v4 is the final model (section 8); every choice locked before the test score (section 9)
 Run: `python scripts/run_baselines.py` → `reports/backtest/` (target_profile.json, folds.json, baseline_metrics.csv, baseline_summary.json), `reports/figures/10_baselines_by_horizon.png`
 Code: `src/northfield/evaluation/` (folds, metrics, baselines) · Tests: `tests/test_evaluation.py`
 
@@ -185,9 +185,81 @@ Run: `python scripts/run_cost.py` → `reports/model/cost/` (cost_validation.csv
 
 Against the baseline with its best buffer, stocking to the model's 90th percentile costs **21% less** with a higher fill rate (94% vs 89%); in promotion weeks also 21% less (fill 92% vs 86%). Across 9 margin / holding combinations (margin 20–40%, holding 3–15%) the best model policy costs 2–30% less than the buffered baseline in every case. The gain is smallest where the optimal stock level is near the 70th percentile, which the model does not yet produce; training the quantile at the business's own critical ratio is a cheap improvement.
 
-## 8. Next
+## 8. Tuning and the final model (v4)
 
-1. Small tuning sweep on the validation folds (leaves, rows per leaf, learning rate), on the user's laptop (24 cores) to keep it quick.
-2. Final test score, once: WMAPE, bias, MASE, pinball, coverage and width; promo vs non-promo; by horizon; recorded sales and true demand; cost.
-3. Model card (intended use, data, metrics, limits).
-4. Objective 6: API, Docker, dashboard and planner agent; Objective 7: business readout.
+**Why tune at all, and how without fooling ourselves.** v3's settings (learning rate 0.1, 150 trees, 255 leaves) were sensible defaults, not chosen. A sweep checks whether better settings exist. Tuning on many settings and keeping the best one overstates its quality (the winner is partly lucky), so: the selection rule was written down *before* the sweep, the sweep used only the three validation windows, and the test window stays untouched.
+
+**Selection rule (fixed in advance):** lowest mean validation WMAPE among settings with |bias| ≤ 5% overall and in promotion weeks; ties broken on WMAPE against true demand.
+
+**Design** (`scripts/run_tuning.py`, results in `reports/model/tuning/`):
+- Stage 1: 30 random settings + v3, on a fixed one-third sample of product-stores, 3 windows, checkpoints from 50 to 800 trees. Search space: leaves 63–511, rows per leaf 50–1000, learning rate 0.03–0.1, feature and row sampling 0.6–1, L2 0–10, Tweedie power 1.05–1.3.
+- Stage 2: the top 3 + v3 on all 30,490 product-stores.
+- Only the main model was tuned. The lost-sales fill-in pass and the quantile models keep v3's settings (different jobs, judged by different measures).
+
+**Results**
+
+| | Stage 1 (sample) | Stage 2 (full data) |
+|---|---|---|
+| Spread of 31 settings | WMAPE 0.379–0.385 | — |
+| Best (t19) | 0.3791 | **0.3731**, worst window 0.3764 |
+| v3 | 0.3808 | 0.3759, worst window 0.3793 |
+
+Every one of 31 settings lands within 1.6% of each other: **the model is not fragile to its settings**; the large gains came from design (relative target, tree count, lost sales). t19 beats v3 in each of the three windows, so the 0.75% gain is consistent, not one lucky window.
+
+**v4 = t19:** learning rate 0.03 × 800 trees, 511 leaves with at least 200 rows each, 80% of features and 60% of rows per tree, L2 10, Tweedie power 1.2. Smaller steps over more, more regularised trees: each tree corrects a little, and sampling rows and features makes the trees less alike, so their noise averages out.
+
+**Reproduced in the real pipeline** (`run_model.py --config v4q`, all 3 validation windows):
+
+| | v3 | v4 |
+|---|---|---|
+| WMAPE, recorded sales | 0.3761 | **0.3735** (sweep 0.3731: reproduces within 0.0004) |
+| by window | 0.373 / 0.375 / 0.380 | 0.372 / 0.372 / 0.377 |
+| by horizon 1–4 / 5–8 / 9–12 | 0.351 / 0.378 / 0.399 | 0.348 / 0.375 / 0.396 |
+| Bias, all / promotion weeks | +0.6% / −0.2% | −0.3% / −1.4% |
+| MASE | 0.810 | 0.805 |
+| vs true demand: WMAPE / bias / promo bias | 0.367 / −6.2% / −11.7% | 0.365 / −6.9% / −12.8% |
+| Training per window (incl. quantiles) | ~6 min | ~15 min |
+
+v4 is better in every window, every category, every store and every horizon band, and still beats the promotion rule everywhere (by at least 8% per window, 3% per category, 7% per store, 9% per horizon).
+
+**What did not improve, stated plainly:**
+- *True-demand bias* is 0.7 points more negative (−6.9% vs −6.2%). Both are inside the rule (it constrains recorded-sales bias); the cause stays the same (stock-outs cap the history, section 5).
+- *Cost is unchanged* (index 79, fill 94%). The recommended order is the top of the calibrated 80% band, which comes from the quantile models, not the mean forecast. The tuning gain is a forecast-accuracy gain; the money comes from the calibrated bands.
+
+**Quantile models: also tuned? Tested, rejected.** Calibration guarantees coverage whichever quantile models are used, so the only possible gain is narrower bands. `v4qt` trained the quantile models with t19's settings too:
+
+| | v4q (v3 quantile settings) | v4qt (tuned) |
+|---|---|---|
+| 80% band: coverage / width | 80.0% / 11.90 units | 79.9% / 11.86 (−0.3%) |
+| 90% band: coverage / width | 90.0% / 15.58 | 90.0% / 15.51 (−0.4%) |
+| 80% coverage, worst–best window | 79.6–80.4% | **78.8–81.3%** |
+| Pinball loss, 4 quantiles | — | worse on q05, q10, q95; better on q90 |
+
+Narrower by under half a percent, but coverage swings more between windows, and pinball loss is worse on 3 of 4 quantiles. The brief asks that intervals cover the stated share; steadier coverage is worth more than 0.3% width. **Final: v4q.**
+
+## 9. Locked before the test score (24 Dec)
+
+Written before the test window (origin 20 Feb 2016, scored 27 Feb – 14 May 2016) was used for anything:
+
+| Choice | Locked value |
+|---|---|
+| Model | `v4q` (`lgbm_v4_final`): v4 mean model + quantile models with v3q settings; trained on 104 weeks before the origin |
+| Intervals | CQR, per group (horizon band × size band × promo), calibrated on all three validation windows (`reports/model/lgbm_v4_final/intervals/calibration_factors.json`) |
+| Ordering policy | stock to the top of the 80% band (90th percentile); cost assumptions as section 7 |
+| Baselines | the same six; the buffered promotion rule again gets its best markup tuned on the scored weeks |
+| Reported | WMAPE, bias, MASE; promo vs non-promo; by horizon, category, store; recorded sales and true demand; coverage and width; cost |
+
+The test is run once. Whatever it shows is reported, including if it is worse than validation; no setting is changed afterwards.
+
+Commands:
+```
+python scripts/run_model.py --config v4q --folds test --threads 24
+python scripts/run_intervals.py --test
+python scripts/run_cost.py --test
+```
+
+## 10. Next
+
+1. Final test score (section 9), then section 11 with the results.
+2. Model card (intended use, data, metrics, limits).
+3. Objective 6: API, Docker, dashboard and planner agent; Objective 7: business readout.

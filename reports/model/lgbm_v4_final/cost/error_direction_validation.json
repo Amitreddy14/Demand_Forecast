@@ -1,0 +1,26 @@
+{
+  "Promotion rule (best baseline): stock the forecast": {
+    "over_units_share": 0.18310033499083317,
+    "under_units_share": 0.22512097929645386
+  },
+  "Promotion rule x 1.45 (best buffer, tuned on these weeks)": {
+    "over_units_share": 0.4952976650823663,
+    "under_units_share": 0.1062275993255164
+  },
+  "13-week average: stock the forecast": {
+    "over_units_share": 0.1704602655327638,
+    "under_units_share": 0.2535029897592829
+  },
+  "Model: stock the mean forecast": {
+    "over_units_share": 0.147993861851179,
+    "under_units_share": 0.21730394502916772
+  },
+  "Model: stock to 90th percentile (top of 80% band)": {
+    "over_units_share": 0.5514573699882044,
+    "under_units_share": 0.05952774584845147
+  },
+  "Model: stock to 95th percentile (top of 90% band)": {
+    "over_units_share": 0.742187680633677,
+    "under_units_share": 0.03761058778341563
+  }
+}

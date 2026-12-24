@@ -39,8 +39,15 @@ class ModelConfig:
     # "none" = train on sales as recorded; "drop" = leave censored weeks out of training;
     # "impute" = two passes: learn from uncensored weeks, set each censored label to max(sold, predicted).
     censored: str = "none"
+    # settings of the first (fill-in) pass when censored="impute"; None = same as the main model.
+    # The fill-in pass has its own job (estimate demand in stock-out weeks), so it is fixed separately:
+    # tuning (scripts/run_tuning.py) changed the main model only, with the fill-in pass kept at v3's.
+    impute_params: dict | None = None
+    impute_rounds: int | None = None
     # extra LightGBM quantile models trained on the same rows/labels (for prediction intervals)
     quantiles: tuple = ()
+    quantile_params: dict | None = None     # None = main params with 127 leaves / min_data 200
+    quantile_rounds: int | None = None      # None = num_boost_round
     params: dict = field(default_factory=lambda: {
         "objective": "tweedie", "tweedie_variance_power": 1.5, "metric": "l1",
         "learning_rate": 0.1, "num_leaves": 255, "min_data_in_leaf": 100,
@@ -137,19 +144,10 @@ def train_fold(w: Wide, hist: dict, fold: Fold, cfg: ModelConfig, log=print):
         keep = ~cens
         Xtr, ytr, ktr = Xtr[keep], ytr[keep], ktr[keep].reset_index(drop=True)
     elif cfg.censored == "impute":
-        lab1, wt1 = _target(ytr[~cens], ktr[~cens], rel)
-        d1 = lgb.Dataset(Xtr[~cens], label=lab1, weight=wt1, feature_name=feats, categorical_feature=cats,
-                         params=cfg.params)
-        b1 = lgb.train(cfg.params, d1, num_boost_round=cfg.num_boost_round)
-        del d1, lab1, wt1
-        p1 = b1.predict(Xtr[cens]) * (ktr.loc[cens, "scale"].to_numpy() if rel else 1.0)
-        raised = p1 > ytr[cens]
-        info_extra.update({"censored_raised_share": round(float(raised.mean()), 4),
-                           "units_added_share": round(float(np.maximum(p1 - ytr[cens], 0).sum() / ytr.sum()), 4)})
-        ytr = ytr.copy()
-        ytr[cens] = np.maximum(ytr[cens], p1).astype(np.float32)
-        log(f"[{fold.name}] censored weeks {cens.mean():.1%} of training rows; {raised.mean():.0%} raised; "
-            f"+{info_extra['units_added_share']:.1%} units")
+        ytr, extra = impute_censored(Xtr, ytr, ktr, feats, cats, cfg)
+        info_extra.update(extra)
+        log(f"[{fold.name}] censored weeks {cens.mean():.1%} of training rows; "
+            f"{extra['censored_raised_share']:.0%} raised; +{extra['units_added_share']:.1%} units")
     lab, wt = _target(ytr, ktr, rel)
     dtr = lgb.Dataset(Xtr, label=lab, weight=wt, feature_name=feats, categorical_feature=cats,
                       free_raw_data=True, params=cfg.params)   # bin with the same settings as training
@@ -183,10 +181,9 @@ def train_fold(w: Wide, hist: dict, fold: Fold, cfg: ModelConfig, log=print):
         dq = dtr.subset(sub)
     for q in cfg.quantiles:
         # pinball loss is scale-homogeneous: on (units / level) weighted by level it equals pinball on units
-        qp = {**cfg.params, "objective": "quantile", "alpha": q, "metric": "quantile",
-              "num_leaves": 127, "min_data_in_leaf": 200}
+        qp = {**quantile_params(cfg), "alpha": q}
         tq = time.time()
-        bq = lgb.train(qp, dq, num_boost_round=cfg.num_boost_round)
+        bq = lgb.train(qp, dq, num_boost_round=cfg.quantile_rounds or cfg.num_boost_round)
         out[f"q{int(round(q * 100)):02d}"] = np.clip(bq.predict(Xf) * mult, 0, None)
         log(f"[{fold.name}] quantile {q:.2f} trained in {time.time() - tq:.0f}s")
     info = {"fold": fold.name, "train_origins": len(tr_o), "train_rows": n_tr, "early_stop_rows": len(yes),
@@ -196,6 +193,25 @@ def train_fold(w: Wide, hist: dict, fold: Fold, cfg: ModelConfig, log=print):
     return booster, out, info
 
 
+def impute_censored(X: np.ndarray, y: np.ndarray, keys: pd.DataFrame, feats, cats, cfg: ModelConfig):
+    """Lost-sales fill-in: train on uncensored rows, raise each censored label to max(sold, predicted)."""
+    rel = cfg.relative_target
+    cens = keys["censored"].to_numpy()
+    p1_params = {**(cfg.impute_params or cfg.params), "num_threads": cfg.params["num_threads"]}
+    lab1, wt1 = _target(y[~cens], keys[~cens], rel)
+    d1 = lgb.Dataset(X[~cens], label=lab1, weight=wt1, feature_name=feats, categorical_feature=cats,
+                     params=p1_params)
+    b1 = lgb.train(p1_params, d1, num_boost_round=cfg.impute_rounds or cfg.num_boost_round)
+    del d1, lab1, wt1
+    p1 = b1.predict(X[cens]) * (keys.loc[cens, "scale"].to_numpy() if rel else 1.0)
+    raised = p1 > y[cens]
+    extra = {"censored_raised_share": round(float(raised.mean()), 4),
+             "units_added_share": round(float(np.maximum(p1 - y[cens], 0).sum() / y.sum()), 4)}
+    y = y.copy()
+    y[cens] = np.maximum(y[cens], p1).astype(np.float32)
+    return y, extra
+
+
 def _target(y: np.ndarray, keys: pd.DataFrame, relative: bool):
     """(label, weight) for LightGBM: raw units, or units / scale weighted by scale so that the
     loss still counts errors in units (a fast seller's miss weighs more than a slow seller's)."""
@@ -203,6 +219,17 @@ def _target(y: np.ndarray, keys: pd.DataFrame, relative: bool):
         return y, None
     sc = keys["scale"].to_numpy(np.float32)
     return y / sc, sc
+
+
+def quantile_params(cfg: ModelConfig) -> dict:
+    """LightGBM settings for the interval (quantile) models; alpha is added per quantile."""
+    base = cfg.quantile_params or {**cfg.params, "num_leaves": 127, "min_data_in_leaf": 200}
+    return {**base, "objective": "quantile", "metric": "quantile", "num_threads": cfg.params["num_threads"]}
+
+
+def with_threads(cfg: ModelConfig, n: int) -> ModelConfig:
+    """Same model on n CPU threads (only speed changes; results can differ in the last decimals)."""
+    return replace(cfg, params={**cfg.params, "num_threads": n})
 
 
 def importance(booster, kind: str = "gain") -> pd.Series:
@@ -227,3 +254,26 @@ CONFIGS = {
 }
 # v3 plus the quantile models used for the 80% and 90% prediction intervals
 CONFIGS["v3q"] = replace(CONFIGS["v3"], quantiles=(0.05, 0.10, 0.90, 0.95))
+
+# v4 (24 Dec), the final model: v3 with the main model's settings from the tuning sweep
+# (reports/model/tuning, docs/07 section 8). Trial t19 was picked by the rule fixed before the sweep:
+# lowest mean validation WMAPE with |bias| <= 5% overall and in promotion weeks. Full data, 3 folds:
+# WMAPE 0.3731 vs v3 0.3759, better in every fold. Slower, more regularised trees: lr 0.03 x 800 trees,
+# 511 leaves with >= 200 rows each, 80% of features and 60% of rows per tree, L2 10, Tweedie 1.2.
+_V3_PARAMS = CONFIGS["v3"].params
+_V4_PARAMS = {**_V3_PARAMS, "learning_rate": 0.03, "num_leaves": 511, "min_data_in_leaf": 200,
+              "feature_fraction": 0.8, "bagging_fraction": 0.6, "lambda_l2": 10.0,
+              "tweedie_variance_power": 1.2, "feature_pre_filter": False}
+CONFIGS["v4"] = replace(CONFIGS["v3"], name="lgbm_v4_final", num_boost_round=800, params=_V4_PARAMS,
+                        impute_params=_V3_PARAMS, impute_rounds=150)   # fill-in pass exactly as in the sweep
+_INTERVALS = (0.05, 0.10, 0.90, 0.95)
+# v4 + quantile models with v3q's validated settings (the sweep tuned the mean forecast, not the quantiles)
+CONFIGS["v4q"] = replace(CONFIGS["v4"], quantiles=_INTERVALS,
+                         quantile_params={**_V3_PARAMS, "num_leaves": 127, "min_data_in_leaf": 200},
+                         quantile_rounds=150)
+# experiment: quantile models with the tuned settings too. Calibration fixes coverage either way, so the
+# only question is which gives NARROWER calibrated bands (scripts/run_intervals.py --model ...)
+CONFIGS["v4qt"] = replace(CONFIGS["v4"], name="lgbm_v4_qtuned", quantiles=_INTERVALS,
+                          quantile_params={**_V4_PARAMS, "num_leaves": 127, "min_data_in_leaf": 200},
+                          quantile_rounds=800)
+FINAL = "v4q"           # the setting every downstream script (intervals, cost, charts, API) uses by default

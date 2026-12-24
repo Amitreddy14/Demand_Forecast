@@ -1,6 +1,7 @@
 """Train the global LightGBM model per backtest fold and score it against the baselines.
 
-Usage:  python scripts/run_model.py                      # the 3 validation folds (default)
+Usage:  python scripts/run_model.py                      # final model (lgbm.FINAL), 3 validation folds
+        python scripts/run_model.py --config v3q --threads 24
         python scripts/run_model.py --folds val_3        # one fold (quick check)
         python scripts/run_model.py --folds test         # final score: run once, at the end
 
@@ -24,7 +25,7 @@ from northfield.evaluation.baselines import BASELINES, baseline_frame  # noqa: E
 from northfield.evaluation.folds import make_folds  # noqa: E402
 from northfield.evaluation.inputs import load_inputs  # noqa: E402
 from northfield.evaluation.metrics import summarise  # noqa: E402
-from northfield.models.lgbm import CONFIGS, importance, train_fold  # noqa: E402
+from northfield.models.lgbm import CONFIGS, FINAL, importance, train_fold, with_threads  # noqa: E402
 
 SPLITS = [["fold"], ["fold_set"], ["fold_set", "horizon_band"], ["fold_set", "promo"],
           ["fold_set", "category_id"], ["fold_set", "store_id"], ["fold_set", "horizon"]]
@@ -59,9 +60,12 @@ def plot_by_horizon(res: pd.DataFrame, model: str, path: Path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--folds", default="val_1,val_2,val_3")
-    ap.add_argument("--config", default="v2", help="named setting in northfield.models.lgbm.CONFIGS")
+    ap.add_argument("--config", default=FINAL, help="named setting in northfield.models.lgbm.CONFIGS")
+    ap.add_argument("--threads", type=int, default=None, help="CPU threads (default: the config's, 2)")
     args = ap.parse_args()
     cfg = CONFIGS[args.config]
+    if args.threads:
+        cfg = with_threads(cfg, args.threads)
     out_dir = ROOT / "reports" / "model" / cfg.name
     pred_dir, model_dir = ROOT / "data" / "predictions", ROOT / "models"
     for d in (out_dir, pred_dir, model_dir):

@@ -3,9 +3,10 @@
 Usage:  python scripts/run_intervals.py                 # validation: leave-one-fold-out check
         python scripts/run_intervals.py --test          # final: calibrate on all validation folds, score test
 
-Reads data/predictions/<model>_<fold>.parquet written by `run_model.py --config v3q`.
+Reads data/predictions/<model>_<fold>.parquet written by `run_model.py` (a config with quantiles).
+Default model: the final one (northfield.models.lgbm.FINAL); another with --model lgbm_v3_censored.
 Validation protocol: for each validation fold, Q is fitted on the *other two* folds and coverage is
-measured on this one (the fold never informs its own calibration). Writes reports/model/intervals/.
+measured on this one (the fold never informs its own calibration). Writes reports/model/<model>/intervals/.
 """
 import argparse
 import json
@@ -18,10 +19,10 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from northfield.models import intervals as iv  # noqa: E402
+from northfield.models.lgbm import CONFIGS, FINAL  # noqa: E402
 
-MODEL = "lgbm_v3_censored"
 PRED = ROOT / "data" / "predictions"
-OUT = ROOT / "reports" / "model" / "intervals"
+MODEL, OUT = None, None
 VAL = ["val_1", "val_2", "val_3"]
 
 
@@ -47,7 +48,10 @@ def evaluate(df, lo, hi, level, method, splits):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--test", action="store_true")
+    ap.add_argument("--model", default=CONFIGS[FINAL].name, help="model name (prediction files in data/predictions)")
     a = ap.parse_args()
+    global MODEL, OUT
+    MODEL, OUT = a.model, ROOT / "reports" / "model" / a.model / "intervals"
     OUT.mkdir(parents=True, exist_ok=True)
     splits = ["all", "promo", "horizon_band", "category_id", "size_band", "fold"]
     folds = {f: load(f) for f in VAL}

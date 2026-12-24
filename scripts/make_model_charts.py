@@ -1,8 +1,9 @@
 """Charts for the modelling results (stakeholder style, like reports/figures/stakeholder).
 
-Usage:  python scripts/make_model_charts.py
+Usage:  python scripts/make_model_charts.py                  # final model (lgbm.FINAL)
+        python scripts/make_model_charts.py --model lgbm_v3_censored
 Writes reports/figures/12_interval_calibration.png, 13_ordering_cost.png, 14_example_forecast.png.
-Needs the outputs of run_model.py --config v3q, run_intervals.py and run_cost.py.
+Needs the outputs of run_model.py, run_intervals.py and run_cost.py for that model.
 """
 import sys
 from pathlib import Path
@@ -17,6 +18,9 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from northfield.models import intervals as iv  # noqa: E402
+from northfield.models.lgbm import CONFIGS, FINAL  # noqa: E402
+
+MODEL = CONFIGS[FINAL].name
 
 FIG = ROOT / "reports" / "figures"
 BLUE, ORANGE, GREY, INK, INK2, GRID = "#257de0", "#f47230", "#b9b9b9", "#191919", "#666666", "#e7e7e7"
@@ -33,7 +37,7 @@ def frame(title, subtitle, source, size=(10, 5)):
 
 
 def calibration_chart():
-    r = pd.read_csv(ROOT / "reports/model/intervals/interval_metrics_validation.csv")
+    r = pd.read_csv(ROOT / "reports/model" / MODEL / "intervals/interval_metrics_validation.csv")
     r = r[(r["level"] == 0.8) & (r["scored_against"] == "y")]
     groups = [("all", "all", "All weeks"), ("promo", "promo", "Promotion weeks"), ("size_band", "<2/wk", "Slow sellers"),
               ("size_band", "50+/wk", "Fast sellers"), ("horizon_band", "9-12", "9-12 weeks ahead")]
@@ -65,14 +69,15 @@ def calibration_chart():
 
 
 def cost_chart():
-    t = pd.read_csv(ROOT / "reports/model/cost/cost_validation.csv")
+    t = pd.read_csv(ROOT / "reports/model" / MODEL / "cost/cost_validation.csv")
     t = t[~t["policy"].str.startswith("13-week")]
     names = {t.policy.iloc[0]: "Promotion rule\n(stock the forecast)", t.policy.iloc[1]: "Promotion rule\n+ best buffer",
              t.policy.iloc[2]: "Model\n(stock the mean)", t.policy.iloc[3]: "Model\n(stock to 90th pct)",
              t.policy.iloc[4]: "Model\n(stock to 95th pct)"}
     base = t["total_cost"].iloc[1]
     v = (t["total_cost"] / base * 100).to_numpy()
-    fig = frame("Stocking to the model's 90th percentile costs 21% less than the best baseline",
+    saving = 100 - v[3]
+    fig = frame(f"Stocking to the model's 90th percentile costs {saving:.0f}% less than the best baseline",
                 "Cost of lost margin + holding/waste, indexed to the promotion rule with its best safety buffer (= 100)",
                 "Assumptions: margin 30%; weekly holding + waste 8% (food) / 3% (other). Single-week view vs true demand; "
                 "validation windows. Fill rate under each bar.")
@@ -94,15 +99,15 @@ def cost_chart():
 
 
 def example_chart():
-    df = iv.add_groups(pd.read_parquet(ROOT / "data/predictions/lgbm_v3_censored_val_3.parquet"))
+    df = iv.add_groups(pd.read_parquet(ROOT / "data/predictions" / f"{MODEL}_val_3.parquet"))
     import json
-    fx = json.loads((ROOT / "reports/model/intervals/calibration_factors.json").read_text())
+    fx = json.loads((ROOT / "reports/model" / MODEL / "intervals/calibration_factors.json").read_text())
     df["lo80"], df["hi80"] = iv.apply(df, 0.8, fx["0.8"])
     df["lo90"], df["hi90"] = iv.apply(df, 0.9, fx["0.9"])
     # a typical fast-selling food item with a promotion in the window
     # representative, not cherry-picked: among food items selling 20-80 a week with a promotion in the
     # window, the one whose forecast error is closest to the median error of that group
-    df["abs_err"] = (df["y"] - df["lgbm_v3_censored"]).abs()
+    df["abs_err"] = (df["y"] - df[MODEL]).abs()
     g = df.groupby("series_idx").agg(vol=("y", "mean"), promos=("promo_recorded", "sum"), cat=("category_id", "first"),
                                      err=("abs_err", "sum"), units=("y", "sum"))
     g["wmape"] = g["err"] / g["units"]
@@ -120,7 +125,7 @@ def example_chart():
             ax.axvspan(h[i] - 0.5, h[i] + 0.5, color="#fde3d6", lw=0)
     ax.fill_between(h, d["lo90"], d["hi90"], color=BLUE, alpha=0.12, lw=0, label="90% range")
     ax.fill_between(h, d["lo80"], d["hi80"], color=BLUE, alpha=0.22, lw=0, label="80% range")
-    ax.plot(h, d["lgbm_v3_censored"], color=BLUE, lw=2.2, label="Forecast")
+    ax.plot(h, d[MODEL], color=BLUE, lw=2.2, label="Forecast")
     ax.plot(h, d["promo_rule"], color=ORANGE, lw=1.4, ls="--", label="Promotion rule")
     ax.scatter(h, d["y"], color=INK, s=28, zorder=5, label="Actual sales")
     ax.set_xticks(h, [f"wk {i}" for i in h])
@@ -133,5 +138,9 @@ def example_chart():
 
 
 if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", default=MODEL)
+    MODEL = ap.parse_args().model
     calibration_chart(); cost_chart(); example_chart()
     print("ok")
