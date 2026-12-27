@@ -1,0 +1,4 @@
+window,calibrated_on,coverage_80,coverage_80_promo,coverage_90,coverage_90_promo
+val_2,val_1,0.8031,0.8063,0.9093,0.8993
+val_3,val_1+val_2,0.8044,0.8007,0.9035,0.8997
+test,val_1+val_2+val_3,0.8048,0.8002,0.9052,0.9027

@@ -1,0 +1,13 @@
+inputs,describes,known_at_forecast_date_because
+"y_last, mean_4..52, mean_instock_4..52, std_13, trend_4_26, zero_share_13, weeks_since_sale",weeks up to the forecast date,the product-store's own sales history
+"item_mean_13, store_dept_mean_13, log_scale",weeks up to the forecast date,chain-wide and department averages of the same history
+y_same_week_last_year,target week - 52,52 weeks back is before the forecast date for horizons 1-12
+"on_hand_last, weeks_of_cover, stockout_share_13",weeks up to the forecast date,the store's stock counts; see check 4 for a data-build caveat
+"store_id, dept_id, category_id, region_id",fixed,product and store master data
+weeks_since_launch,target week,launch date is known
+"fiscal_week, n_events, has_*_event, event_names, chain_closed_days",target week,published retail and event calendar
+snap_days,target week,SNAP benefit days are set by each state in advance
+"price, price_vs_regular, price_vs_hist_13",target week,planned shelf price (assumption: the price list is set before the forecast)
+"promo_mechanic, is_promo, promo_depth, promo_prev_week, promo_next_week",target week +-1,"the planner's promotion calendar as recorded, not what actually ran (17% of test-window displays never ran)"
+horizon,-,weeks ahead
+is_ranged (which rows exist; gap weeks masked in history),all weeks,assumption: the assortment plan is known; in this data it was inferred from the whole history (check 5)

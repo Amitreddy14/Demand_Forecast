@@ -1,6 +1,6 @@
 # 07 — Modelling (Objective 5)
 
-Status: v0.5, 24 Dec 2026 — tuning done; v4 is the final model (section 8); every choice locked before the test score (section 9)
+Status: v1.0, 24 Dec 2026 — final model v4; choices locked before the test (section 9); test score in section 11. Model card: docs/08_model_card.md
 Run: `python scripts/run_baselines.py` → `reports/backtest/` (target_profile.json, folds.json, baseline_metrics.csv, baseline_summary.json), `reports/figures/10_baselines_by_horizon.png`
 Code: `src/northfield/evaluation/` (folds, metrics, baselines) · Tests: `tests/test_evaluation.py`
 
@@ -260,6 +260,66 @@ python scripts/run_cost.py --test
 
 ## 10. Next
 
-1. Final test score (section 9), then section 11 with the results.
-2. Model card (intended use, data, metrics, limits).
-3. Objective 6: API, Docker, dashboard and planner agent; Objective 7: business readout.
+1. Model card: `docs/08_model_card.md`. Validation review (lost sales, look-ahead audit, performance by segment): `docs/09_model_validation.md`.
+2. Objective 6: API, Docker, dashboard and planner agent; Objective 7: business readout.
+
+## 11. Final test score (run once, 24 Dec)
+
+Test window: forecasts made on 20 Feb 2016 for the 12 weeks 27 Feb – 14 May 2016; 348,992 product-store-weeks. The model was trained on the 104 weeks before the origin with the settings locked in section 9; the intervals use the calibration factors fitted on the three validation windows. Nothing was changed after this run.
+
+**Accuracy (recorded sales)**
+
+| | Validation (3 windows) | **Test** |
+|---|---|---|
+| Model WMAPE | 0.3735 | **0.375** |
+| Promotion rule (best baseline) | 0.419 | 0.411 |
+| Model better by | 10.9% | **8.7%** |
+| Promotion weeks: model / rule | 0.368 / 0.400 | 0.393 / 0.413 |
+| By horizon 1–4 / 5–8 / 9–12 | 0.348 / 0.375 / 0.396 | 0.348 / 0.381 / 0.395 |
+| MASE | 0.805 | 0.809 |
+
+The error carried over from validation to an unseen season almost unchanged (+0.4%). The model beats the promotion rule at every one of the 12 horizons (by 6–12%), in every category (FOODS 11%, HOBBIES 7%, HOUSEHOLD 3%) and in every store (3–14%).
+
+**Bias: the one result that moved**
+
+| | Validation | Test |
+|---|---|---|
+| vs recorded sales: all / promotion weeks | −0.3% / −1.4% | **+3.5% / +6.1%** |
+| vs true demand: all / promotion weeks | −6.9% / −12.8% | **−3.3% / −6.9%** |
+| Promotion rule vs true demand: all / promo | −4.2% / −16.1% | −7.9% / −19.5% |
+
+The forecast sits about 4 points higher in the test window than in validation, against both recorded sales and true demand. Two readings, stated honestly:
+- Against **recorded sales**, promotion weeks are over-forecast by 6.1%, outside the ±5% limit used to pick the model. The largest store gaps are TX_3 (+9.4%) and CA_3 (+7.8%); HOUSEHOLD is +5.4%.
+- Against **true demand**, the quantity orders should cover, the model is still slightly *under* (−3.3%), its best result so far and half the promotion rule's −7.9%. Part of what looks like over-forecasting is demand that stock-outs stopped from being sold.
+
+One window cannot separate a seasonal effect (spring growth: the 13-week average under-forecasts by 6.8% here, against 1.7% in validation) from drift. That is what production monitoring is for: weekly bias by store and category, with an alert when the 4-week bias passes ±5% (Objective 6).
+
+**Intervals**
+
+| | Validation | Test |
+|---|---|---|
+| 80% band: coverage / width | 80.0% / 11.9 units | **80.5% / 12.5** |
+| 90% band: coverage / width | 90.0% / 15.6 | **90.5% / 16.5** |
+| Promotion weeks 80% / 90% | 80.2% / 90.1% | 80.0% / 90.3% |
+| Fast sellers (50+/wk) 80% / 90% | 80.2% / 90.1% | 81.5% / 91.0% |
+| Horizon bands 80% | 79.9–80.0% | 80.2–80.7% |
+| vs true demand 80% / 90% | 79.1% / 89.3% | 79.6% / 89.9% |
+
+Calibration fitted on 2015 windows held in spring 2016, in every group, slightly on the safe side. Without calibration the raw quantiles would have covered 77.4% / 86.4%, and only 70.7% for fast sellers. Weakest group: promotion weeks scored against true demand, 77.0% / 87.7%. The bands are calibrated on recorded sales, which stock-outs cap, so they lean slightly low exactly where stock-outs are most common.
+
+**Cost (assumptions as section 7; vs true demand)**
+
+| Policy | Cost index | Fill rate |
+|---|---|---|
+| Promotion rule, stock the forecast | 132 | 75.8% |
+| Promotion rule × 1.50, best buffer tuned on these very weeks | 100 | 88.9% |
+| Model, stock the mean | 112 | 80.2% |
+| **Model, stock to the 90th percentile (recommended)** | **78** | **94.8%** |
+| Model, stock to the 95th percentile | 88 | 96.9% |
+
+- **22% cheaper** than the best-buffered baseline (validation: 21%), while meeting 94.8% of demand instead of 88.9%.
+- Promotion weeks: 20% cheaper, fill rate 92.1% vs 85.2%.
+- Sensitivity: the model wins all 9 margin/holding combinations, by 5% to 32% against the buffered baseline.
+- Error direction (mean forecast vs true demand): 16.6% of units over, 19.8% under; the promotion rule 16.2% over, 24.2% under.
+
+**Verdict.** Accuracy and the cost result generalise to an unseen season; the intervals cover their stated share. The open point is a higher forecast level in spring 2016 (+3.5% vs recorded sales, +6.1% in promotion weeks), to be watched in production rather than tuned away: changing the model after seeing the test would make this score meaningless.

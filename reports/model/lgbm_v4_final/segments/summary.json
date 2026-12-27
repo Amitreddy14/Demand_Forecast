@@ -1,0 +1,17 @@
+{
+  "validation": {
+    "segments": 75,
+    "weak_segments": 18,
+    "model_loses_to_baseline": []
+  },
+  "test": {
+    "segments": 75,
+    "weak_segments": 30,
+    "model_loses_to_baseline": [
+      "store_category TX_3 HOUSEHOLD",
+      "promo_type Display"
+    ]
+  },
+  "test_store_dept_cells_model_worse": 2,
+  "test_store_dept_cells": 70
+}

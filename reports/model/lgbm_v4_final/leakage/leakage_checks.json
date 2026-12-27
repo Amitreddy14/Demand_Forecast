@@ -1,0 +1,54 @@
+{
+  "feature_code_tests": "7 passed in 1.20s",
+  "calibration_earlier_windows_only": [
+    {
+      "window": "val_2",
+      "calibrated_on": "val_1",
+      "coverage_80": 0.8031,
+      "coverage_80_promo": 0.8063,
+      "coverage_90": 0.9093,
+      "coverage_90_promo": 0.8993
+    },
+    {
+      "window": "val_3",
+      "calibrated_on": "val_1+val_2",
+      "coverage_80": 0.8044,
+      "coverage_80_promo": 0.8007,
+      "coverage_90": 0.9035,
+      "coverage_90_promo": 0.8997
+    },
+    {
+      "window": "test",
+      "calibrated_on": "val_1+val_2+val_3",
+      "coverage_80": 0.8048,
+      "coverage_80_promo": 0.8002,
+      "coverage_90": 0.9052,
+      "coverage_90_promo": 0.9027
+    }
+  ],
+  "rebuilt_predictions_match_saved": 5.684341886080802e-14,
+  "stock_inputs": {
+    "rows_affected": 9844,
+    "share_of_test_rows": 0.0282,
+    "affected_rows_wmape": 0.4044,
+    "affected_rows_wmape_stock_inputs_blanked": 0.4126,
+    "other_rows_wmape": 0.3742,
+    "test_wmape": 0.3749,
+    "test_wmape_stock_inputs_blanked": 0.375,
+    "mean_abs_change_units_affected_rows": 0.408
+  },
+  "range_flag": {
+    "rows_off_range_at_forecast_date": 16212,
+    "share_of_test_rows": 0.0465,
+    "rows_rebuilt": 348992,
+    "model_wmape_those_rows": 0.4867,
+    "model_wmape_those_rows_without_flag": 0.6907,
+    "model_test_wmape": 0.3749,
+    "model_test_wmape_without_flag": 0.3851,
+    "baseline_test_wmape": 0.4106,
+    "baseline_test_wmape_without_flag": 0.4292,
+    "model_gain_vs_baseline": 0.0872,
+    "model_gain_vs_baseline_without_flag": 0.1028,
+    "note": "without-flag model numbers are an upper bound: the booster was trained with the flag"
+  }
+}
