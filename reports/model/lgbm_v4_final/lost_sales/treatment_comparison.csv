@@ -1,0 +1,4 @@
+treatment,wmape_recorded,bias_recorded,promo_wmape_recorded,promo_bias_recorded,wmape_true_demand,bias_true_demand,promo_wmape_true_demand,promo_bias_true_demand
+impute (v4 as delivered),0.3735,-0.0025,0.3683,-0.0139,0.3653,-0.0693,0.3623,-0.1278
+none,0.3716,-0.0326,0.3682,-0.0601,0.3672,-0.0974,0.3702,-0.1686
+drop,0.3717,-0.0277,0.3678,-0.0476,0.3658,-0.0928,0.3666,-0.1576

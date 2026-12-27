@@ -1,0 +1,107 @@
+{
+  "A_flag_quality": {
+    "all weeks": {
+      "weeks": 4753146,
+      "flagged_share": 0.1034,
+      "precision_flag_is_real_stockout": 0.8899,
+      "recall_real_stockouts_flagged": 0.9704,
+      "lost_demand_share": 0.0718,
+      "lost_demand_in_flagged_weeks": 0.9698
+    },
+    "promotion weeks": {
+      "weeks": 321970,
+      "flagged_share": 0.1666,
+      "precision_flag_is_real_stockout": 0.9181,
+      "recall_real_stockouts_flagged": 0.9701,
+      "lost_demand_share": 0.1211,
+      "lost_demand_in_flagged_weeks": 0.9709
+    },
+    "other weeks": {
+      "weeks": 4431176,
+      "flagged_share": 0.0988,
+      "precision_flag_is_real_stockout": 0.8864,
+      "recall_real_stockouts_flagged": 0.9704,
+      "lost_demand_share": 0.0623,
+      "lost_demand_in_flagged_weeks": 0.9693
+    }
+  },
+  "B_label_check": [
+    {
+      "fold": "val_1",
+      "training_rows": 7354955,
+      "censored_share": 0.1007,
+      "censored_rows_raised": 0.4616,
+      "censored_weeks_true_demand_vs_recorded_sales_bias": -0.3846,
+      "censored_weeks_true_demand_vs_corrected_label_bias": -0.2238,
+      "censored_weeks_wmape_recorded_sales_vs_true": 0.3846,
+      "censored_weeks_wmape_corrected_label_vs_true": 0.2687,
+      "censored_weeks_share_of_true_demand": 0.1822,
+      "uncensored_weeks_recorded_vs_true_bias": -0.0026,
+      "all_labels_vs_true_bias_before": -0.0722,
+      "all_labels_vs_true_bias_after": -0.0429
+    },
+    {
+      "fold": "val_2",
+      "training_rows": 7575660,
+      "censored_share": 0.1009,
+      "censored_rows_raised": 0.4601,
+      "censored_weeks_true_demand_vs_recorded_sales_bias": -0.3832,
+      "censored_weeks_true_demand_vs_corrected_label_bias": -0.2229,
+      "censored_weeks_wmape_recorded_sales_vs_true": 0.3832,
+      "censored_weeks_wmape_corrected_label_vs_true": 0.2678,
+      "censored_weeks_share_of_true_demand": 0.1822,
+      "uncensored_weeks_recorded_vs_true_bias": -0.0026,
+      "all_labels_vs_true_bias_before": -0.072,
+      "all_labels_vs_true_bias_after": -0.0428
+    },
+    {
+      "fold": "val_3",
+      "training_rows": 7773078,
+      "censored_share": 0.1009,
+      "censored_rows_raised": 0.4601,
+      "censored_weeks_true_demand_vs_recorded_sales_bias": -0.3806,
+      "censored_weeks_true_demand_vs_corrected_label_bias": -0.2203,
+      "censored_weeks_wmape_recorded_sales_vs_true": 0.3806,
+      "censored_weeks_wmape_corrected_label_vs_true": 0.2655,
+      "censored_weeks_share_of_true_demand": 0.1793,
+      "uncensored_weeks_recorded_vs_true_bias": -0.0026,
+      "all_labels_vs_true_bias_before": -0.0704,
+      "all_labels_vs_true_bias_after": -0.0416
+    }
+  ],
+  "C_treatment_comparison": [
+    {
+      "treatment": "impute (v4 as delivered)",
+      "wmape_recorded": 0.3735,
+      "bias_recorded": -0.0025,
+      "promo_wmape_recorded": 0.3683,
+      "promo_bias_recorded": -0.0139,
+      "wmape_true_demand": 0.3653,
+      "bias_true_demand": -0.0693,
+      "promo_wmape_true_demand": 0.3623,
+      "promo_bias_true_demand": -0.1278
+    },
+    {
+      "treatment": "none",
+      "wmape_recorded": 0.3716,
+      "bias_recorded": -0.0326,
+      "promo_wmape_recorded": 0.3682,
+      "promo_bias_recorded": -0.0601,
+      "wmape_true_demand": 0.3672,
+      "bias_true_demand": -0.0974,
+      "promo_wmape_true_demand": 0.3702,
+      "promo_bias_true_demand": -0.1686
+    },
+    {
+      "treatment": "drop",
+      "wmape_recorded": 0.3717,
+      "bias_recorded": -0.0277,
+      "promo_wmape_recorded": 0.3678,
+      "promo_bias_recorded": -0.0476,
+      "wmape_true_demand": 0.3658,
+      "bias_true_demand": -0.0928,
+      "promo_wmape_true_demand": 0.3666,
+      "promo_bias_true_demand": -0.1576
+    }
+  ]
+}

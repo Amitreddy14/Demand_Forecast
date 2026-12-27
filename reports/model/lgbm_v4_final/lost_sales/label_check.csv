@@ -1,0 +1,4 @@
+fold,training_rows,censored_share,censored_rows_raised,censored_weeks_true_demand_vs_recorded_sales_bias,censored_weeks_true_demand_vs_corrected_label_bias,censored_weeks_wmape_recorded_sales_vs_true,censored_weeks_wmape_corrected_label_vs_true,censored_weeks_share_of_true_demand,uncensored_weeks_recorded_vs_true_bias,all_labels_vs_true_bias_before,all_labels_vs_true_bias_after
+val_1,7354955,0.1007,0.4616,-0.3846,-0.2238,0.3846,0.2687,0.1822,-0.0026,-0.0722,-0.0429
+val_2,7575660,0.1009,0.4601,-0.3832,-0.2229,0.3832,0.2678,0.1822,-0.0026,-0.072,-0.0428
+val_3,7773078,0.1009,0.4601,-0.3806,-0.2203,0.3806,0.2655,0.1793,-0.0026,-0.0704,-0.0416
