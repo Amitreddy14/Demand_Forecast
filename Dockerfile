@@ -9,7 +9,7 @@ ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /build
 COPY pyproject.toml ./
 COPY src ./src
-RUN pip wheel --wheel-dir /wheels ".[serve]" "huggingface_hub>=0.24"
+RUN pip wheel --wheel-dir /wheels ".[serve]"
 
 # ---- runtime stage ----
 FROM python:3.12-slim AS runtime
@@ -25,7 +25,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /wheels /wheels
-RUN pip install --no-index --find-links /wheels "northfield[serve]" huggingface_hub \
+RUN pip install --no-index --find-links /wheels "northfield[serve]" \
     && rm -rf /wheels
 # uid 1000: what Hugging Face Spaces runs as; never root
 RUN useradd --create-home --uid 1000 app && mkdir -p /app/var && chown -R app:app /app

@@ -29,3 +29,7 @@ build.log
 
 # Files waiting to be deleted
 _to_delete/
+
+# Tool folders (not project code)
+.github/modernize/
+.pytest_cache/
