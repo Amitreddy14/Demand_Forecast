@@ -11,6 +11,7 @@ from typing import Any, Callable
 
 import numpy as np
 
+from northfield import kpi
 from northfield.api.store import ForecastStore, NotFound, records
 
 MECH = {"TPR": "price cut", "display": "in-store display", "feature": "flyer", "feature_display": "flyer + display",
@@ -102,8 +103,14 @@ def build_tools(store: ForecastStore, scenarios=None) -> dict[str, Tool]:
         s = _store(store, store_id) if store_id else None
         d = store.filter(store_id=s, category_id=(category_id or None))
         k = store.kpis(d, max_horizon=4)
+        status = {"forecast_accuracy_status": kpi.accuracy(k.get("forecast_accuracy")),
+                  "bias_status": kpi.bias(k.get("bias")),
+                  "bias_promo_weeks_status": kpi.bias(k.get("bias_promo_weeks")),
+                  "coverage_80_status": kpi.coverage80(k.get("coverage_80")),
+                  "improvement_status": kpi.improvement(k.get("improvement_over_current_rule"))}
         return {"store_id": s or "all stores", "category_id": category_id or "all categories",
-                "scored_on": "forecasts made 1-4 weeks ahead, weeks with known sales", **k}
+                "scored_on": "forecasts made 1-4 weeks ahead, weeks with known sales", **k,
+                **{key: v for key, v in status.items() if v}}
 
     def run_promotion_scenario(store_id, sku_id, weeks_ahead, promotion, discount_pct=0):
         if scenarios is None or getattr(scenarios, "state", None) != "ready":

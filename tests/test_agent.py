@@ -157,3 +157,12 @@ def test_thinking_is_switched_off():
 def test_signed_change_in_words_matches():
     g = grounding("Sales drop 6.1% the week after.", [{"change_pct": -6.1}])
     assert g["unverified"] == []
+
+
+def test_accuracy_tool_returns_dashboard_statuses():
+    from northfield import kpi
+    out = build_tools(fake_store())["get_accuracy"].fn(store_id="TX_3")
+    assert out["bias"] == -0.0909 and out["bias_status"].startswith("amber") and out["coverage_80_status"].startswith("red")
+    assert kpi.bias(0.065).startswith("amber: watch") and kpi.bias(-0.12).startswith("red")
+    assert kpi.accuracy(0.625).startswith("green") and kpi.coverage80(0.805).startswith("green")
+    assert kpi.improvement(-0.01).startswith("red")
