@@ -1,0 +1,40 @@
+# Full stack (option A): one image of ours (northfield-forecast), run as several containers,
+# plus standard images for the tunnel and, later, the LLM.
+#   docker compose build                     build the image once
+#   docker compose run --rm batch            weekly job: writes artifacts/forecasts/
+#   docker compose up -d api                 API + web app on http://localhost:8000
+#   docker compose --profile public up -d    also publish it on a public HTTPS URL (Cloudflare quick tunnel)
+#   docker compose logs tunnel               the public URL is printed here (https://<random>.trycloudflare.com)
+# The model bundle and the panel are mounted read-only from this folder; nothing is baked into the image.
+x-northfield: &northfield
+  image: northfield-forecast:1.0
+  build: .
+  env_file: .env
+  volumes:
+    - ./artifacts:/app/var/artifacts
+    - ./data/processed:/app/var/panel:ro
+
+services:
+  batch:
+    <<: *northfield
+    command: ["batch"]
+    profiles: ["jobs"]                 # runs only when called: docker compose run --rm batch
+
+  api:
+    <<: *northfield
+    command: ["api"]
+    ports: ["8000:7860"]
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits: {memory: 4g}           # measured: ~1.6-2 GB with the what-if engine loaded
+
+  tunnel:
+    # Outbound-only connection to Cloudflare's edge: no router ports opened, HTTPS terminated by
+    # Cloudflare. A quick tunnel needs no account; its URL changes each time the container starts.
+    image: cloudflare/cloudflared:latest
+    command: ["tunnel", "--no-autoupdate", "--url", "http://api:7860"]
+    depends_on:
+      api: {condition: service_healthy}
+    restart: unless-stopped
+    profiles: ["public"]

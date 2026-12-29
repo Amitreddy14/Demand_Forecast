@@ -1,0 +1,26 @@
+# Render Blueprint: the always-on backup deployment (option B), free plan.
+# Same Docker image as the laptop stack, run in "lite" mode: forecasts, orders, KPIs and the web
+# app; the what-if engine and the planner agent are off (they need more memory and the local LLM).
+# Measured footprint in lite mode: ~265 MB of the plan's 512 MB.
+# Free web services sleep after 15 minutes without traffic and take about a minute to wake.
+services:
+  - type: web
+    name: northfield-forecast
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: NORTHFIELD_ENABLE_SCENARIOS
+        value: "false"
+      - key: NORTHFIELD_REGISTRY
+        sync: false            # <hf-username>/northfield-registry
+      - key: HF_TOKEN
+        sync: false            # a READ-only Hugging Face token for the private registry
+      - key: NORTHFIELD_API_KEY
+        generateValue: true    # Render generates a random key; read it in the dashboard (Environment)

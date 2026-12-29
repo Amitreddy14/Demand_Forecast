@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Northfield Forecasting</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f6feb'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='18' font-weight='700' fill='white' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+<script src="vendor/plotly-2.35.2.min.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<div id="login" class="login hidden">
+  <form id="login-form" class="login-card">
+    <div class="brand-mark">N</div>
+    <h1>Northfield Forecasting</h1>
+    <p class="muted">Promotion-aware demand forecasts for 10 stores and ~30,000 products.</p>
+    <label for="key">Access key</label>
+    <input id="key" type="password" autocomplete="current-password" placeholder="Paste the API key" required>
+    <p id="login-error" class="error" aria-live="polite"></p>
+    <button type="submit" class="primary">Sign in</button>
+    <p class="muted small">The key is kept only for this browser tab.</p>
+  </form>
+</div>
+
+<div id="shell" class="shell hidden">
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-mark">N</div><div><strong>Northfield</strong><span>Demand forecasting</span></div></div>
+    <nav id="nav">
+      <a href="#/overview" data-page="overview">Overview</a>
+      <a href="#/forecast" data-page="forecast">Forecast explorer</a>
+      <a href="#/whatif" data-page="whatif">What-if promotions</a>
+      <a href="#/orders" data-page="orders">Orders</a>
+      <a href="#/assistant" data-page="assistant">Planner assistant</a>
+      <div class="nav-section">Evidence</div>
+      <a href="#/model" data-page="model">Model and validation</a>
+      <a href="#/eda" data-page="eda">Data insights (EDA)</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div id="status" class="status"><span class="dot"></span><span id="status-text">connecting</span></div>
+      <div id="version" class="muted small"></div>
+      <a href="/docs" target="_blank" rel="noopener" class="small">API docs</a>
+      <button id="signout" class="link small" type="button">Sign out</button>
+    </div>
+  </aside>
+  <main id="page" class="page" tabindex="-1"></main>
+</div>
+</body>
+</html>

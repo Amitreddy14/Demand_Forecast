@@ -132,8 +132,12 @@ def feature_matrix(w: Wide, hist: dict, origins: list[int], drop: tuple = (), re
     return X, y, keys, feats, cats
 
 
-def train_fold(w: Wide, hist: dict, fold: Fold, cfg: ModelConfig, log=print):
-    """Train on history before the fold; return (booster, fold rows with `pred`, info dict)."""
+def train_fold(w: Wide, hist: dict, fold: Fold, cfg: ModelConfig, log=print, keep: dict | None = None):
+    """Train on history before the fold; return (booster, fold rows with `pred`, info dict).
+
+    `keep`, when given, receives the quantile boosters ("q05", "q10", ...) and the feature lists, so a
+    caller can save every model the forecast needs (scripts/export_model.py). Training is unchanged.
+    """
     tr_o, es_o = fold_origins(fold, cfg)
     t0 = time.time()
     rel = cfg.relative_target
@@ -185,7 +189,11 @@ def train_fold(w: Wide, hist: dict, fold: Fold, cfg: ModelConfig, log=print):
         tq = time.time()
         bq = lgb.train(qp, dq, num_boost_round=cfg.quantile_rounds or cfg.num_boost_round)
         out[f"q{int(round(q * 100)):02d}"] = np.clip(bq.predict(Xf) * mult, 0, None)
+        if keep is not None:
+            keep[f"q{int(round(q * 100)):02d}"] = bq
         log(f"[{fold.name}] quantile {q:.2f} trained in {time.time() - tq:.0f}s")
+    if keep is not None:
+        keep.update({"features": feats, "categorical": cats, "train_origins": [int(o) for o in tr_o]})
     info = {"fold": fold.name, "train_origins": len(tr_o), "train_rows": n_tr, "early_stop_rows": len(yes),
             "best_iteration": booster.best_iteration, "train_seconds": round(time.time() - t1, 1),
             "holdout_l1": float(booster.best_score["holdout"]["l1"]) if booster.best_score else None,

@@ -1,0 +1,10 @@
+margin,holding,critical_ratio,best_policy,saving_vs_baseline,saving_vs_buffered_baseline
+0.2,0.03,0.87,Model: stock to 90th percentile (top of 80% band),0.481,0.246
+0.2,0.08,0.71,Model: stock the mean forecast,0.133,0.06
+0.2,0.15,0.57,Model: stock the mean forecast,0.107,0.105
+0.3,0.03,0.91,Model: stock to 90th percentile (top of 80% band),0.58,0.283
+0.3,0.08,0.79,Model: stock to 90th percentile (top of 80% band),0.273,0.129
+0.3,0.15,0.67,Model: stock the mean forecast,0.125,0.087
+0.4,0.03,0.93,Model: stock to 95th percentile (top of 90% band),0.649,0.323
+0.4,0.08,0.83,Model: stock to 90th percentile (top of 80% band),0.389,0.198
+0.4,0.15,0.73,Model: stock the mean forecast,0.135,0.049

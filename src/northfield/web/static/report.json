@@ -1,0 +1,847 @@
+{
+ "model": "lgbm_v4_final",
+ "test_window": "12 weeks, 27 Feb - 14 May 2016 (scored once)",
+ "metrics": {
+  "overall": [
+   {
+    "forecast": "Model (LightGBM v4)",
+    "key": "lgbm_v4_final",
+    "wmape": 0.3749,
+    "bias": 0.0352,
+    "mase": 0.8092
+   },
+   {
+    "forecast": "Planner rule (13-week in-stock mean x lift)",
+    "key": "promo_rule",
+    "wmape": 0.4106,
+    "bias": -0.0149,
+    "mase": 0.8608
+   },
+   {
+    "forecast": "13-week in-stock mean",
+    "key": "instock_13",
+    "wmape": 0.4288,
+    "bias": -0.0679,
+    "mase": 0.8794
+   },
+   {
+    "forecast": "13-week mean",
+    "key": "mean_13",
+    "wmape": 0.4289,
+    "bias": -0.0681,
+    "mase": 0.878
+   },
+   {
+    "forecast": "4-week mean",
+    "key": "mean_4",
+    "wmape": 0.4551,
+    "bias": -0.0281,
+    "mase": 0.9273
+   },
+   {
+    "forecast": "Last week",
+    "key": "naive",
+    "wmape": 0.5615,
+    "bias": -0.0319,
+    "mase": 1.1175
+   },
+   {
+    "forecast": "Same week last year",
+    "key": "seasonal_naive",
+    "wmape": 0.6063,
+    "bias": -0.1553,
+    "mase": 1.1848
+   }
+  ],
+  "true_demand": {
+   "model_wmape": 0.3639,
+   "model_bias": -0.0325
+  },
+  "by_horizon": [
+   {
+    "group": "1",
+    "model_wmape": 0.3388,
+    "rule_wmape": 0.3604,
+    "model_bias": 0.0262
+   },
+   {
+    "group": "2",
+    "model_wmape": 0.349,
+    "rule_wmape": 0.3729,
+    "model_bias": 0.0516
+   },
+   {
+    "group": "3",
+    "model_wmape": 0.3449,
+    "rule_wmape": 0.3851,
+    "model_bias": -0.0009
+   },
+   {
+    "group": "4",
+    "model_wmape": 0.3591,
+    "rule_wmape": 0.4093,
+    "model_bias": 0.0204
+   },
+   {
+    "group": "5",
+    "model_wmape": 0.3686,
+    "rule_wmape": 0.4152,
+    "model_bias": 0.0304
+   },
+   {
+    "group": "6",
+    "model_wmape": 0.3686,
+    "rule_wmape": 0.4006,
+    "model_bias": 0.0393
+   },
+   {
+    "group": "7",
+    "model_wmape": 0.3864,
+    "rule_wmape": 0.4138,
+    "model_bias": 0.054
+   },
+   {
+    "group": "8",
+    "model_wmape": 0.3985,
+    "rule_wmape": 0.4412,
+    "model_bias": 0.0748
+   },
+   {
+    "group": "9",
+    "model_wmape": 0.4141,
+    "rule_wmape": 0.4456,
+    "model_bias": 0.071
+   },
+   {
+    "group": "10",
+    "model_wmape": 0.3778,
+    "rule_wmape": 0.4108,
+    "model_bias": 0.0257
+   },
+   {
+    "group": "11",
+    "model_wmape": 0.3959,
+    "rule_wmape": 0.4291,
+    "model_bias": 0.0288
+   },
+   {
+    "group": "12",
+    "model_wmape": 0.3928,
+    "rule_wmape": 0.4421,
+    "model_bias": -0.0029
+   }
+  ],
+  "by_category_id": [
+   {
+    "group": "FOODS",
+    "model_wmape": 0.3578,
+    "rule_wmape": 0.4014,
+    "model_bias": 0.0288
+   },
+   {
+    "group": "HOBBIES",
+    "model_wmape": 0.4614,
+    "rule_wmape": 0.4933,
+    "model_bias": 0.0382
+   },
+   {
+    "group": "HOUSEHOLD",
+    "model_wmape": 0.392,
+    "rule_wmape": 0.4058,
+    "model_bias": 0.0536
+   }
+  ],
+  "by_store_id": [
+   {
+    "group": "CA_1",
+    "model_wmape": 0.3583,
+    "rule_wmape": 0.3979,
+    "model_bias": 0.0478
+   },
+   {
+    "group": "CA_2",
+    "model_wmape": 0.3683,
+    "rule_wmape": 0.401,
+    "model_bias": 0.0047
+   },
+   {
+    "group": "CA_3",
+    "model_wmape": 0.3651,
+    "rule_wmape": 0.3912,
+    "model_bias": 0.0775
+   },
+   {
+    "group": "CA_4",
+    "model_wmape": 0.4015,
+    "rule_wmape": 0.4356,
+    "model_bias": 0.013
+   },
+   {
+    "group": "TX_1",
+    "model_wmape": 0.4112,
+    "rule_wmape": 0.4417,
+    "model_bias": 0.0535
+   },
+   {
+    "group": "TX_2",
+    "model_wmape": 0.3851,
+    "rule_wmape": 0.4288,
+    "model_bias": 0.0562
+   },
+   {
+    "group": "TX_3",
+    "model_wmape": 0.4014,
+    "rule_wmape": 0.4146,
+    "model_bias": 0.094
+   },
+   {
+    "group": "WI_1",
+    "model_wmape": 0.35,
+    "rule_wmape": 0.3866,
+    "model_bias": 0.0463
+   },
+   {
+    "group": "WI_2",
+    "model_wmape": 0.3653,
+    "rule_wmape": 0.425,
+    "model_bias": -0.0459
+   },
+   {
+    "group": "WI_3",
+    "model_wmape": 0.3693,
+    "rule_wmape": 0.4064,
+    "model_bias": 0.0066
+   }
+  ],
+  "by_promo": [
+   {
+    "group": "non-promo",
+    "model_wmape": 0.3713,
+    "rule_wmape": 0.4102,
+    "model_bias": 0.0302
+   },
+   {
+    "group": "promo",
+    "model_wmape": 0.393,
+    "rule_wmape": 0.4131,
+    "model_bias": 0.0611
+   }
+  ]
+ },
+ "intervals": [
+  {
+   "level": 0.8,
+   "method": "raw quantiles",
+   "group": "all",
+   "coverage": 0.7735,
+   "width_units": 11.39
+  },
+  {
+   "level": 0.8,
+   "method": "raw quantiles",
+   "group": "non-promo",
+   "coverage": 0.7757,
+   "width_units": 10.4
+  },
+  {
+   "level": 0.8,
+   "method": "raw quantiles",
+   "group": "promo",
+   "coverage": 0.7473,
+   "width_units": 23.44
+  },
+  {
+   "level": 0.8,
+   "method": "raw quantiles",
+   "group": "1-4",
+   "coverage": 0.7768,
+   "width_units": 10.71
+  },
+  {
+   "level": 0.8,
+   "method": "raw quantiles",
+   "group": "5-8",
+   "coverage": 0.7735,
+   "width_units": 11.86
+  },
+  {
+   "level": 0.8,
+   "method": "raw quantiles",
+   "group": "9-12",
+   "coverage": 0.7704,
+   "width_units": 11.57
+  },
+  {
+   "level": 0.8,
+   "method": "calibrated (CQR)",
+   "group": "all",
+   "coverage": 0.8048,
+   "width_units": 12.46
+  },
+  {
+   "level": 0.8,
+   "method": "calibrated (CQR)",
+   "group": "non-promo",
+   "coverage": 0.8052,
+   "width_units": 11.32
+  },
+  {
+   "level": 0.8,
+   "method": "calibrated (CQR)",
+   "group": "promo",
+   "coverage": 0.8002,
+   "width_units": 26.25
+  },
+  {
+   "level": 0.8,
+   "method": "calibrated (CQR)",
+   "group": "1-4",
+   "coverage": 0.8017,
+   "width_units": 11.58
+  },
+  {
+   "level": 0.8,
+   "method": "calibrated (CQR)",
+   "group": "5-8",
+   "coverage": 0.806,
+   "width_units": 12.98
+  },
+  {
+   "level": 0.8,
+   "method": "calibrated (CQR)",
+   "group": "9-12",
+   "coverage": 0.8066,
+   "width_units": 12.78
+  },
+  {
+   "level": 0.9,
+   "method": "raw quantiles",
+   "group": "all",
+   "coverage": 0.8642,
+   "width_units": 15.08
+  },
+  {
+   "level": 0.9,
+   "method": "raw quantiles",
+   "group": "non-promo",
+   "coverage": 0.8653,
+   "width_units": 13.74
+  },
+  {
+   "level": 0.9,
+   "method": "raw quantiles",
+   "group": "promo",
+   "coverage": 0.8499,
+   "width_units": 31.38
+  },
+  {
+   "level": 0.9,
+   "method": "raw quantiles",
+   "group": "1-4",
+   "coverage": 0.8629,
+   "width_units": 14.13
+  },
+  {
+   "level": 0.9,
+   "method": "raw quantiles",
+   "group": "5-8",
+   "coverage": 0.8646,
+   "width_units": 15.69
+  },
+  {
+   "level": 0.9,
+   "method": "raw quantiles",
+   "group": "9-12",
+   "coverage": 0.8649,
+   "width_units": 15.39
+  },
+  {
+   "level": 0.9,
+   "method": "calibrated (CQR)",
+   "group": "all",
+   "coverage": 0.9052,
+   "width_units": 16.49
+  },
+  {
+   "level": 0.9,
+   "method": "calibrated (CQR)",
+   "group": "non-promo",
+   "coverage": 0.9054,
+   "width_units": 14.94
+  },
+  {
+   "level": 0.9,
+   "method": "calibrated (CQR)",
+   "group": "promo",
+   "coverage": 0.9027,
+   "width_units": 35.34
+  },
+  {
+   "level": 0.9,
+   "method": "calibrated (CQR)",
+   "group": "1-4",
+   "coverage": 0.9013,
+   "width_units": 15.3
+  },
+  {
+   "level": 0.9,
+   "method": "calibrated (CQR)",
+   "group": "5-8",
+   "coverage": 0.9062,
+   "width_units": 17.17
+  },
+  {
+   "level": 0.9,
+   "method": "calibrated (CQR)",
+   "group": "9-12",
+   "coverage": 0.908,
+   "width_units": 16.96
+  }
+ ],
+ "cost": {
+  "policies": [
+   {
+    "policy": "Promotion rule (best baseline): stock the forecast",
+    "fill_rate": 0.7583,
+    "total_cost": 1025260,
+    "index": 132
+   },
+   {
+    "policy": "Promotion rule x 1.50 (best buffer, tuned on these weeks)",
+    "fill_rate": 0.8892,
+    "total_cost": 776653,
+    "index": 100
+   },
+   {
+    "policy": "13-week average: stock the forecast",
+    "fill_rate": 0.7211,
+    "total_cost": 1143586,
+    "index": 147
+   },
+   {
+    "policy": "Model: stock the mean forecast",
+    "fill_rate": 0.8018,
+    "total_cost": 866435,
+    "index": 112
+   },
+   {
+    "policy": "Model: stock to 90th percentile (top of 80% band)",
+    "fill_rate": 0.9482,
+    "total_cost": 604663,
+    "index": 78
+   },
+   {
+    "policy": "Model: stock to 95th percentile (top of 90% band)",
+    "fill_rate": 0.9692,
+    "total_cost": 683301,
+    "index": 88
+   }
+  ],
+  "sensitivity": [
+   {
+    "margin": 0.2,
+    "holding": 0.03,
+    "critical_ratio": 0.87,
+    "best_policy": "Model: stock to 90th percentile (top of 80% band)",
+    "saving_vs_baseline": 0.481,
+    "saving_vs_buffered_baseline": 0.246
+   },
+   {
+    "margin": 0.2,
+    "holding": 0.08,
+    "critical_ratio": 0.71,
+    "best_policy": "Model: stock the mean forecast",
+    "saving_vs_baseline": 0.133,
+    "saving_vs_buffered_baseline": 0.06
+   },
+   {
+    "margin": 0.2,
+    "holding": 0.15,
+    "critical_ratio": 0.57,
+    "best_policy": "Model: stock the mean forecast",
+    "saving_vs_baseline": 0.107,
+    "saving_vs_buffered_baseline": 0.105
+   },
+   {
+    "margin": 0.3,
+    "holding": 0.03,
+    "critical_ratio": 0.91,
+    "best_policy": "Model: stock to 90th percentile (top of 80% band)",
+    "saving_vs_baseline": 0.58,
+    "saving_vs_buffered_baseline": 0.283
+   },
+   {
+    "margin": 0.3,
+    "holding": 0.08,
+    "critical_ratio": 0.79,
+    "best_policy": "Model: stock to 90th percentile (top of 80% band)",
+    "saving_vs_baseline": 0.273,
+    "saving_vs_buffered_baseline": 0.129
+   },
+   {
+    "margin": 0.3,
+    "holding": 0.15,
+    "critical_ratio": 0.67,
+    "best_policy": "Model: stock the mean forecast",
+    "saving_vs_baseline": 0.125,
+    "saving_vs_buffered_baseline": 0.087
+   },
+   {
+    "margin": 0.4,
+    "holding": 0.03,
+    "critical_ratio": 0.93,
+    "best_policy": "Model: stock to 95th percentile (top of 90% band)",
+    "saving_vs_baseline": 0.649,
+    "saving_vs_buffered_baseline": 0.323
+   },
+   {
+    "margin": 0.4,
+    "holding": 0.08,
+    "critical_ratio": 0.83,
+    "best_policy": "Model: stock to 90th percentile (top of 80% band)",
+    "saving_vs_baseline": 0.389,
+    "saving_vs_buffered_baseline": 0.198
+   },
+   {
+    "margin": 0.4,
+    "holding": 0.15,
+    "critical_ratio": 0.73,
+    "best_policy": "Model: stock the mean forecast",
+    "saving_vs_baseline": 0.135,
+    "saving_vs_buffered_baseline": 0.049
+   }
+  ],
+  "note": "index: best-buffered planner rule = 100; margin 30%, weekly holding 8% food / 3% other (assumed)"
+ },
+ "segments": {
+  "summary": {
+   "segments": 75,
+   "weak_segments": 30,
+   "model_loses_to_baseline": [
+    "store_category TX_3 HOUSEHOLD",
+    "promo_type Display"
+   ]
+  },
+  "levels": [
+   {
+    "level": "product x store x week",
+    "model_wmape": 0.3749,
+    "rule_wmape": 0.4106
+   },
+   {
+    "level": "store x department x week",
+    "model_wmape": 0.0678,
+    "rule_wmape": 0.0645
+   },
+   {
+    "level": "store x category x week",
+    "model_wmape": 0.0606,
+    "rule_wmape": 0.054
+   },
+   {
+    "level": "store x week",
+    "model_wmape": 0.0549,
+    "rule_wmape": 0.042
+   },
+   {
+    "level": "category x week (chain)",
+    "model_wmape": 0.0403,
+    "rule_wmape": 0.0367
+   },
+   {
+    "level": "chain x week",
+    "model_wmape": 0.0359,
+    "rule_wmape": 0.0287
+   }
+  ],
+  "weak": [
+   {
+    "segment": "TX_3 HOUSEHOLD",
+    "dimension": "store_category",
+    "model_wmape": 0.446,
+    "rule_wmape": 0.429,
+    "gain": -0.0397,
+    "bias": 0.1436,
+    "why": "worse than baseline; bias +14.4%"
+   },
+   {
+    "segment": "Display",
+    "dimension": "promo_type",
+    "model_wmape": 0.4084,
+    "rule_wmape": 0.3986,
+    "gain": -0.0246,
+    "bias": 0.2072,
+    "why": "worse than baseline; bias +20.7%"
+   },
+   {
+    "segment": "TX_1 HOUSEHOLD",
+    "dimension": "store_category",
+    "model_wmape": 0.4115,
+    "rule_wmape": 0.415,
+    "gain": 0.0085,
+    "bias": 0.0556,
+    "why": "gain under 5%; bias +5.6%"
+   },
+   {
+    "segment": "CA_3 HOUSEHOLD",
+    "dimension": "store_category",
+    "model_wmape": 0.3606,
+    "rule_wmape": 0.3671,
+    "gain": 0.0176,
+    "bias": 0.0474,
+    "why": "gain under 5%"
+   },
+   {
+    "segment": "<2/wk",
+    "dimension": "size_band",
+    "model_wmape": 0.7481,
+    "rule_wmape": 0.7627,
+    "gain": 0.0191,
+    "bias": 0.0355,
+    "why": "gain under 5%"
+   },
+   {
+    "segment": "HOUSEHOLD_1",
+    "dimension": "dept_id",
+    "model_wmape": 0.3569,
+    "rule_wmape": 0.3651,
+    "gain": 0.0224,
+    "bias": 0.0597,
+    "why": "gain under 5%; bias +6.0%"
+   },
+   {
+    "segment": "TX_3",
+    "dimension": "store_id",
+    "model_wmape": 0.4014,
+    "rule_wmape": 0.4146,
+    "gain": 0.0318,
+    "bias": 0.094,
+    "why": "gain under 5%; bias +9.4%"
+   },
+   {
+    "segment": "CA_1 HOUSEHOLD",
+    "dimension": "store_category",
+    "model_wmape": 0.3744,
+    "rule_wmape": 0.3875,
+    "gain": 0.0336,
+    "bias": 0.071,
+    "why": "gain under 5%; bias +7.1%"
+   },
+   {
+    "segment": "WI_3 HOBBIES",
+    "dimension": "store_category",
+    "model_wmape": 0.5243,
+    "rule_wmape": 0.5426,
+    "gain": 0.0337,
+    "bias": 0.0482,
+    "why": "gain under 5%"
+   },
+   {
+    "segment": "HOUSEHOLD",
+    "dimension": "category_id",
+    "model_wmape": 0.392,
+    "rule_wmape": 0.4058,
+    "gain": 0.0342,
+    "bias": 0.0536,
+    "why": "gain under 5%; bias +5.4%"
+   },
+   {
+    "segment": "CA_2 HOUSEHOLD",
+    "dimension": "store_category",
+    "model_wmape": 0.3726,
+    "rule_wmape": 0.3867,
+    "gain": 0.0364,
+    "bias": 0.03,
+    "why": "gain under 5%"
+   },
+   {
+    "segment": "Flyer",
+    "dimension": "promo_type",
+    "model_wmape": 0.4217,
+    "rule_wmape": 0.4409,
+    "gain": 0.0436,
+    "bias": 0.0284,
+    "why": "gain under 5%"
+   }
+  ]
+ },
+ "checks": {
+  "calibration_earlier_windows_only": [
+   {
+    "window": "val_2",
+    "calibrated_on": "val_1",
+    "coverage_80": 0.8031,
+    "coverage_80_promo": 0.8063,
+    "coverage_90": 0.9093,
+    "coverage_90_promo": 0.8993
+   },
+   {
+    "window": "val_3",
+    "calibrated_on": "val_1+val_2",
+    "coverage_80": 0.8044,
+    "coverage_80_promo": 0.8007,
+    "coverage_90": 0.9035,
+    "coverage_90_promo": 0.8997
+   },
+   {
+    "window": "test",
+    "calibrated_on": "val_1+val_2+val_3",
+    "coverage_80": 0.8048,
+    "coverage_80_promo": 0.8002,
+    "coverage_90": 0.9052,
+    "coverage_90_promo": 0.9027
+   }
+  ],
+  "lost_sales_treatments": [
+   {
+    "treatment": "impute (v4 as delivered)",
+    "wmape_recorded": 0.3735,
+    "bias_recorded": -0.0025,
+    "promo_wmape_recorded": 0.3683,
+    "promo_bias_recorded": -0.0139,
+    "wmape_true_demand": 0.3653,
+    "bias_true_demand": -0.0693,
+    "promo_wmape_true_demand": 0.3623,
+    "promo_bias_true_demand": -0.1278
+   },
+   {
+    "treatment": "none",
+    "wmape_recorded": 0.3716,
+    "bias_recorded": -0.0326,
+    "promo_wmape_recorded": 0.3682,
+    "promo_bias_recorded": -0.0601,
+    "wmape_true_demand": 0.3672,
+    "bias_true_demand": -0.0974,
+    "promo_wmape_true_demand": 0.3702,
+    "promo_bias_true_demand": -0.1686
+   },
+   {
+    "treatment": "drop",
+    "wmape_recorded": 0.3717,
+    "bias_recorded": -0.0277,
+    "promo_wmape_recorded": 0.3678,
+    "promo_bias_recorded": -0.0476,
+    "wmape_true_demand": 0.3658,
+    "bias_true_demand": -0.0928,
+    "promo_wmape_true_demand": 0.3666,
+    "promo_bias_true_demand": -0.1576
+   }
+  ]
+ },
+ "feature_importance": [
+  {
+   "feature": "promo_mechanic",
+   "share": 0.1865
+  },
+  {
+   "feature": "mean_52",
+   "share": 0.1141
+  },
+  {
+   "feature": "item_mean_13",
+   "share": 0.0684
+  },
+  {
+   "feature": "store_id",
+   "share": 0.0422
+  },
+  {
+   "feature": "is_promo",
+   "share": 0.0385
+  },
+  {
+   "feature": "event_names",
+   "share": 0.038
+  },
+  {
+   "feature": "log_scale",
+   "share": 0.0377
+  },
+  {
+   "feature": "mean_instock_4",
+   "share": 0.0374
+  },
+  {
+   "feature": "mean_4",
+   "share": 0.0345
+  },
+  {
+   "feature": "mean_instock_52",
+   "share": 0.0328
+  },
+  {
+   "feature": "store_dept_mean_13",
+   "share": 0.0312
+  },
+  {
+   "feature": "price_vs_hist_13",
+   "share": 0.0311
+  },
+  {
+   "feature": "weeks_since_launch",
+   "share": 0.0245
+  },
+  {
+   "feature": "price",
+   "share": 0.0226
+  },
+  {
+   "feature": "y_last",
+   "share": 0.0207
+  }
+ ],
+ "figures": {
+  "eda": [
+   {
+    "file": "figures/01_weekly_units_by_category.png",
+    "caption": "Weekly units by category: strong yearly seasonality, Christmas closure"
+   },
+   {
+    "file": "figures/02_promotion_lift_by_mechanic.png",
+    "caption": "Promotion lift by mechanic: flyer + display lifts most"
+   },
+   {
+    "file": "figures/08_promotion_event_study.png",
+    "caption": "Sales around a promotion: the lift, then a dip the week after"
+   },
+   {
+    "file": "figures/06_week_of_year_seasonality.png",
+    "caption": "Week-of-year seasonality"
+   },
+   {
+    "file": "figures/05_store_trends.png",
+    "caption": "Store trends: stores grow at different rates"
+   },
+   {
+    "file": "figures/09_lost_sales_by_quarter.png",
+    "caption": "Demand lost to empty shelves, by quarter: worst in promotion weeks"
+   }
+  ],
+  "model": [
+   {
+    "file": "figures/11_model_vs_baselines_validation.png",
+    "caption": "Model vs baselines on the three validation windows"
+   },
+   {
+    "file": "figures/10_baselines_by_horizon.png",
+    "caption": "Error by forecast horizon"
+   },
+   {
+    "file": "figures/12_interval_calibration.png",
+    "caption": "Range coverage before and after calibration"
+   },
+   {
+    "file": "figures/13_ordering_cost.png",
+    "caption": "Ordering cost by policy"
+   },
+   {
+    "file": "figures/15_segments_test.png",
+    "caption": "Gain over the planner rule by segment (test)"
+   },
+   {
+    "file": "figures/16_store_dept_test.png",
+    "caption": "Gain by store x department (test)"
+   }
+  ]
+ }
+}

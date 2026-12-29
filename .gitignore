@@ -16,6 +16,7 @@ venv/
 models/*.pkl
 models/*.txt
 mlruns/
+artifacts/
 
 # Editors / OS
 .vscode/

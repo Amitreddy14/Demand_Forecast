@@ -10,10 +10,14 @@ requires-python = ">=3.10"
 dependencies = ["numpy>=1.26", "pandas>=2.1", "pyarrow>=14", "matplotlib>=3.8", "lightgbm>=4.3"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+serve = ["fastapi>=0.115", "uvicorn[standard]>=0.30"]
+dev = ["pytest>=8", "httpx>=0.27"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"northfield.web" = ["static/*.html", "static/*.css", "static/*.js", "static/*.json", "static/figures/*.png", "static/vendor/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

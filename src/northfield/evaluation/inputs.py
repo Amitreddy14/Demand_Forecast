@@ -5,6 +5,7 @@ Returns the wide matrices the features and baselines use, plus two evaluation-on
 """
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -42,3 +43,24 @@ def load_inputs(path: Path, keep_panel: bool = False) -> BacktestInputs:
     true_promo = np.zeros(w.y.shape, bool)
     true_promo[r, c] = p["true_is_promo"].to_numpy(bool)
     return BacktestInputs(w, history_matrices(w), demand_true, true_promo, p if keep_panel else None)
+
+
+def subset_series(w: Wide, hist: dict, idx: np.ndarray) -> tuple[Wide, dict]:
+    """The same wide data restricted to the series in `idx` (for fast experiments on a sample)."""
+    S = w.y.shape[0]
+    kw = {}
+    for f in dataclasses.fields(w):
+        v = getattr(w, f.name)
+        if isinstance(v, np.ndarray) and v.ndim >= 1 and v.shape[0] == S:
+            v = v[idx]
+        elif f.name == "series":
+            v = v.iloc[idx].reset_index(drop=True)
+        kw[f.name] = v
+    return type(w)(**kw), {k: m[idx] for k, m in hist.items()}
+
+
+def sample_series(n_series: int, fraction: float, seed: int = 7) -> np.ndarray:
+    """Fixed random sample of series indices (same seed = same sample in every experiment)."""
+    if fraction >= 1:
+        return np.arange(n_series)
+    return np.sort(np.random.default_rng(seed).choice(n_series, int(n_series * fraction), replace=False))

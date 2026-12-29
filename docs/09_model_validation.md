@@ -1,13 +1,13 @@
 # 09 — Model validation: lost sales, look-ahead, performance by segment
 
-Status: v1.0, 27 Dec 2026 · Model: `lgbm_v4_final` (v4, unchanged) · Answers the mentor's review of 26 Dec 2026
+Status: v1.1, 27 Dec 2026 (lost-sales label check and treatment comparison added) · Model: `lgbm_v4_final` (v4, unchanged) · Answers the mentor's review of 26 Dec 2026
 Scripts: `scripts/validate_lost_sales.py`, `scripts/check_leakage.py`, `scripts/segment_analysis.py` → `reports/model/lgbm_v4_final/{lost_sales,leakage,segments}/`
 
 None of these checks retrains the delivered model or changes a result. They read the data, the saved predictions and the saved test model. The headline numbers in docs/07 §11 stand.
 
 | Question | Answer |
 |---|---|
-| Does the lost-sales treatment work? | The zero-stock flag finds 97% of real stock-out weeks, and 89% of flagged weeks are real. The weeks it misses hold 3% of lost demand. The treatment cut bias against true demand from −9% to −6% on validation. Label check and alternative treatments: §1.3. |
+| Does the lost-sales treatment work? | Yes. The zero-stock flag finds 97% of real stock-out weeks (89% of flagged weeks are real), and the weeks it misses hold 3% of lost demand. In stock-out weeks it brings training labels from 38% below true demand to 22% below. Against the alternatives (ignore or drop stock-out weeks) it has the lowest error and bias against true demand, especially in promotion weeks; it costs 0.5% error against recorded sales, which stock-outs cap (§1.3). |
 | Was future information used? | Not in features, tuning or calibration (§2.1). Two look-aheads were found in how the *data* was built. One has no effect (0.3749 → 0.3750). The other, the range flag, is a stated assumption: without it, test error is at most 0.385 and the baseline's 0.429, so the model's lead holds (§2.2). |
 | How does it perform by segment? | Better than the baseline at every horizon, in every category, store and size band, and in 68 of 70 store × department cells. Weakest: in-store display promotions on test (worse than baseline, +21% bias), household in TX_3, slow sellers and flyer + display bands (72% coverage) (§3). |
 
@@ -42,11 +42,38 @@ About a third of the gap to true demand closes, at almost the same error. The re
 
 ### 1.3 Label check and alternative treatments
 
-`python scripts/validate_lost_sales.py --threads 24` (validation windows only; the test window is not used):
-- **Label check:** in censored training weeks, how far recorded sales and corrected labels are from true demand.
-- **Alternatives:** the main model retrained with *none* (train on sales as recorded) and *drop* (leave censored weeks out), against *impute* (v4 as delivered). Each is scored against recorded sales and true demand, for all weeks and promotion weeks.
+`python scripts/validate_lost_sales.py --threads 24`: validation windows only (the test window is not used); results in `reports/model/lgbm_v4_final/lost_sales/`.
 
-Results: section to be completed from `reports/model/lgbm_v4_final/lost_sales/`. Whatever the comparison shows is reported, not acted on; switching the treatment after the test would void it.
+**Are the corrected labels closer to true demand?** The first pass is run exactly as in training, and the labels are compared with the simulator's true demand.
+
+| Training labels (per validation window: 1 / 2 / 3) | Value |
+|---|---|
+| Training rows flagged as stock-out weeks | 10.1% / 10.1% / 10.1% |
+| Their share of true demand | 18.2% / 18.2% / 17.9% |
+| Stock-out weeks: recorded sales vs true demand | −38.5% / −38.3% / −38.1% |
+| Stock-out weeks: corrected labels vs true demand | **−22.4% / −22.3% / −22.0%** |
+| Stock-out weeks: label error (WMAPE vs true), before → after | 0.385 → 0.269 / 0.383 → 0.268 / 0.381 → 0.266 |
+| Labels raised by the correction | 46% of stock-out weeks |
+| Other weeks: recorded sales vs true demand | −0.3% (the flag leaves almost no lost demand behind) |
+| All labels vs true demand, before → after | −7.2% → −4.3% / −7.2% → −4.3% / −7.0% → −4.2% |
+
+Stock-out weeks are only a tenth of the rows but a fifth of demand: stock-outs hit fast sellers and promotions. Their recorded sales understate demand by 38%. The correction closes about 40% of that gap. It cannot close all of it, because the first pass learns from history that is itself capped; it raises a label only where its estimate is above what was sold.
+
+**Is "impute" the best treatment?** The main model was retrained with the v4 settings under each option, on the 3 validation windows pooled.
+
+| Treatment | WMAPE vs recorded sales | Bias vs recorded | Promo bias vs recorded | WMAPE vs true demand | Bias vs true demand | Promo WMAPE vs true | Promo bias vs true |
+|---|---|---|---|---|---|---|---|
+| None: train on sales as recorded | **0.3716** | −3.3% | −6.0% | 0.3672 | −9.7% | 0.3702 | −16.9% |
+| Drop: leave stock-out weeks out | 0.3717 | −2.8% | −4.8% | 0.3658 | −9.3% | 0.3666 | −15.8% |
+| **Impute (v4 as delivered)** | 0.3735 | **−0.3%** | **−1.4%** | **0.3653** | **−6.9%** | **0.3623** | **−12.8%** |
+
+How to read it:
+- **Against true demand, what orders must cover, impute is best on every measure.** It has the lowest error, and its bias is 2.8 points smaller overall and 4.1 points smaller in promotion weeks than training on sales as recorded.
+- **Against recorded sales, the other two look 0.5% better.** Recorded sales are themselves capped by stock-outs, so a forecast that repeats past stock-outs scores better against them. Scoring only against recorded sales would reward learning the stock-outs.
+- **"Drop" is a weaker fix.** Its error against true demand is close to impute's (0.3658 vs 0.3653), but its bias is not: leaving stock-out weeks out removes exactly the high-demand weeks, so the model still learns a lower level.
+- **Impute also gives the steadiest forecast against recorded sales** (bias −0.3% vs −2.8% to −3.3%), so planners see no systematic shortfall.
+
+Conclusion: the treatment is validated. Impute is kept; the choice was made before the test, and this comparison supports it.
 
 ## 2. Look-ahead audit
 
@@ -180,7 +207,7 @@ On validation the model is better at every level. On test it loses at store and 
 
 ## 4. Conclusions
 
-1. The lost-sales treatment is sound: the flag is accurate, and the treatment reduces bias without costing accuracy. §1.3 adds the label check and the alternatives.
+1. The lost-sales treatment is validated: the flag is accurate (97% recall, 89% precision); in stock-out weeks the corrected labels close about 40% of the gap to true demand; and against ignoring or dropping stock-out weeks, it has the lowest error and bias against true demand, at a 0.5% cost against stock-out-capped recorded sales.
 2. No future information enters the model, its tuning or its calibration. Two look-aheads in the data build were measured: one has no effect, the other is now a stated assumption with its sensitivity reported.
 3. The model's lead is broad: every horizon, category, store and size band, and 68 of 70 store × department cells. Its weak spots are display promotions and the spring-2016 level in a few stores, which production monitoring by promotion type, store and category is designed to catch.
 4. v4 and its test score are unchanged.

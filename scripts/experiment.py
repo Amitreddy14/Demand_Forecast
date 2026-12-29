@@ -6,7 +6,6 @@ promotion-rule baseline on the same rows. The sample is fixed (seed), so runs ar
 Full-data results come from scripts/run_model.py; this is only for relative comparisons.
 """
 import argparse
-import dataclasses
 import sys
 import time
 from pathlib import Path
@@ -18,22 +17,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from northfield.evaluation.baselines import baseline_frame  # noqa: E402
 from northfield.evaluation.folds import make_folds  # noqa: E402
-from northfield.evaluation.inputs import load_inputs  # noqa: E402
+from northfield.evaluation.inputs import load_inputs, sample_series, subset_series  # noqa: E402
 from northfield.evaluation.metrics import bias, wmape  # noqa: E402
 from northfield.models.lgbm import ModelConfig, train_fold  # noqa: E402
-
-
-def subset(w, hist, idx):
-    S = w.y.shape[0]
-    kw = {}
-    for f in dataclasses.fields(w):
-        v = getattr(w, f.name)
-        if isinstance(v, np.ndarray) and v.ndim >= 1 and v.shape[0] == S:
-            v = v[idx]
-        elif f.name == "series":
-            v = v.iloc[idx].reset_index(drop=True)
-        kw[f.name] = v
-    return type(w)(**kw), {k: m[idx] for k, m in hist.items()}
 
 
 def _fold_matrix(w, hist, fold, cfg):
@@ -66,8 +52,8 @@ def main():
     t0 = time.time()
     data = load_inputs(ROOT / "data" / "processed" / "weekly_panel_final.parquet")
     S = data.w.y.shape[0]
-    idx = np.sort(np.random.default_rng(7).choice(S, int(S * a.sample), replace=False))
-    w, hist = subset(data.w, data.hist, idx)
+    idx = sample_series(S, a.sample)
+    w, hist = subset_series(data.w, data.hist, idx)
     dt, tp = data.demand_true[idx], data.true_promo[idx]
     del data
     params = dict(ModelConfig().params)
