@@ -97,7 +97,8 @@ async function pollHealth() {
     const s = $("#status");
     s.className = "status " + (h.scenarios === "ready" || h.scenarios === "disabled" ? "ok" : h.scenarios === "loading" ? "wait" : "bad");
     $("#status-text").textContent = (h.scenarios === "ready" ? "online · what-if ready" : h.scenarios === "loading" ? "online · what-if loading" : h.scenarios === "disabled" ? "online · lite mode (no what-if)" : `online · what-if ${h.scenarios}`) + (h.assistant && h.assistant !== "disabled" ? " · assistant on" : "");
-    $("#version").textContent = h.model_version;
+    const first = state.weekDates[state.weeks[0]];
+    $("#version").textContent = `${h.model_version}${first ? ` · forecast made w/c ${shift(first, -7)}` : ""}`;
   } catch { $("#status").className = "status bad"; $("#status-text").textContent = "offline"; }
 }
 
@@ -139,21 +140,25 @@ function wirePicker(id, onPick) {
 
 // ---------- pages ----------
 async function overview(el) {
-  el.innerHTML = `<div class="page-head"><div><h1>Overview</h1><p class="muted">How good is the forecast, and what should we order? Forecast quality is scored on forecasts made 1–4 weeks ahead, on weeks whose sales are known.</p></div>
+  el.innerHTML = `<div class="page-head"><div><h1>Overview</h1><p class="muted">How good is the forecast, and what should we order? Quality is scored on weeks whose sales are known; the test-report figure (62.5%) is the all-horizons view.</p></div>
     <div class="controls"><div><label for="ov-store">Store</label><select id="ov-store">${options(state.stores, "", { all: "All stores" })}</select></div>
-    <div><label for="ov-cat">Category</label><select id="ov-cat">${options(state.categories, "", { all: "All categories" })}</select></div></div></div>
+    <div><label for="ov-cat">Category</label><select id="ov-cat">${options(state.categories, "", { all: "All categories" })}</select></div>
+    <div><label for="ov-h">Forecasts made</label><select id="ov-h"><option value="4">1–4 weeks ahead</option><option value="12">1–12 weeks ahead (all)</option></select></div></div></div>
     <div id="ov-kpis" class="grid kpis"></div>
     <div class="card"><h2>Weekly units: forecast vs actual</h2><div id="ov-chart" class="chart"></div>
-    <p class="note">Totals of point forecasts. Ranges belong to single products and cannot be added up, so they are shown in the Forecast explorer.</p></div>`;
+    <p class="note">Totals of point forecasts. Ranges belong to single products and cannot be added up, so they are shown in the Forecast explorer.</p></div>
+    <div class="card" style="margin-top:14px"><h2>Where can we trust the forecast? By store</h2><div id="ov-stores" class="table-wrap"></div>
+    <p class="note">Same scoring as the cards above. Status bands are the KPI document's: accuracy ≥ 60%, bias within ±5%, 80% coverage 75–85%, at least 5% less error than the planner rule.</p></div>`;
   const rep = await report();
   const costIdx = rep.cost.policies.find((p) => p.policy.includes("90th"))?.index;
   const draw = async () => {
     const s = $("#ov-store").value, c = $("#ov-cat").value, q = new URLSearchParams();
     if (s) q.set("store_id", s); if (c) q.set("category_id", c);
-    const [k, agg] = await Promise.all([api(`/v1/kpis?max_horizon=4&${q}`), api(`/v1/aggregate?${q}`)]);
+    const h = $("#ov-h").value;
+    const [k, agg] = await Promise.all([api(`/v1/kpis?max_horizon=${h}&${q}`), api(`/v1/aggregate?${q}`)]);
     const next = agg.weeks[0];
     $("#ov-kpis").innerHTML = k.rows_scored ? [
-      kpi("Forecast accuracy", pct(k.forecast_accuracy), `planner rule ${pct(k.current_rule_accuracy)} · per product, store, week`, band.accuracy(k.forecast_accuracy)),
+      kpi("Forecast accuracy", pct(k.forecast_accuracy), `planner rule ${pct(k.current_rule_accuracy)} · per product, store, week · ${h === "4" ? "1–4" : "1–12"} wk ahead`, band.accuracy(k.forecast_accuracy)),
       kpi("Less error than the planner rule", pct(k.improvement_over_current_rule), "1 − model error ÷ rule error", band.gain(k.improvement_over_current_rule)),
       kpi("Forecast bias", spct(k.bias), `promotion weeks ${spct(k.bias_promo_weeks)} · + means too high`, band.bias(k.bias)),
       kpi("80% range coverage", pct(k.coverage_80), `90% range: ${pct(k.coverage_90)} · target 80%`, band.coverage80(k.coverage_80)),
@@ -167,8 +172,16 @@ async function overview(el) {
       { x, y: agg.weeks.map((w) => w.current_rule), name: "Planner rule", mode: "lines", line: { color: "#8a94a3", dash: "dash", width: 2 } },
     ], { yaxis: { title: "units", gridcolor: "#eef1f4", rangemode: "tozero" } });
   };
-  $("#ov-store").addEventListener("change", draw); $("#ov-cat").addEventListener("change", draw);
-  await draw();
+  const stores = async () => {
+    const c = $("#ov-cat").value, h = $("#ov-h").value;
+    const rows = await Promise.all(state.stores.map((st) => api(`/v1/kpis?max_horizon=${h}&store_id=${st}${c ? `&category_id=${c}` : ""}`)));
+    const cell = (v, f, lvl) => `<td class="num">${f(v)} ${v === null || v === undefined ? "" : chip(label[lvl(v)], lvl(v))}</td>`;
+    $("#ov-stores").innerHTML = `<table><thead><tr><th>Store</th><th class="num">Accuracy</th><th class="num">Planner rule</th><th class="num">Less error than rule</th><th class="num">Bias</th><th class="num">80% coverage</th></tr></thead><tbody>${rows.map((r, i) => `
+      <tr><td>${esc(state.stores[i])}</td>${cell(r.forecast_accuracy, pct, band.accuracy)}<td class="num">${pct(r.current_rule_accuracy)}</td>${cell(r.improvement_over_current_rule, pct, band.gain)}${cell(r.bias, spct, band.bias)}${cell(r.coverage_80, pct, band.coverage80)}</tr>`).join("")}</tbody></table>`;
+  };
+  const redraw = () => Promise.all([draw(), stores()]).catch((e) => fail($("#ov-kpis"), e));
+  $("#ov-store").addEventListener("change", draw); $("#ov-cat").addEventListener("change", redraw); $("#ov-h").addEventListener("change", redraw);
+  await redraw();
 }
 
 async function forecast(el) {
@@ -211,7 +224,8 @@ async function forecast(el) {
   }
   await init(); await draw();
 }
-function shift(dateStr, days) { const d = new Date(dateStr + "T00:00:00"); d.setDate(d.getDate() + days); return d.toISOString().slice(0, 10); }
+// Pure calendar arithmetic in UTC, so the result never slips a day in time zones ahead of UTC (India is +5:30)
+function shift(dateStr, days) { const d = new Date(dateStr + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); }
 
 async function whatif(el) {
   el.innerHTML = `<div class="page-head"><div><h1>What-if promotions</h1><p class="muted">Change the promotion plan for one product in one week. The model re-scores it live, including the week after.</p></div></div>
@@ -237,7 +251,12 @@ async function whatif(el) {
   }
   const showPlan = () => {
     const w = series?.weeks.find((x) => String(x.target_week) === $("#wi-week").value);
-    $("#wi-plan").textContent = w ? `As planned: ${w.promo_mechanic ? mech(w.promo_mechanic) + (w.promo_depth ? ` ${Math.round(100 * w.promo_depth)}% off` : "") : "no promotion"} · forecast ${num(w.forecast, 1)} units · order ${w.recommended_order}` : "";
+    $("#wi-plan").textContent = w ? `As planned: ${w.promo_mechanic ? mech(w.promo_mechanic) + (w.promo_depth ? ` ${Math.round(100 * w.promo_depth)}% off` : "") : "no promotion"} · forecast ${num(w.forecast, 1)} units · order ${w.recommended_order}. Change the promotion or discount, then run.` : "";
+    if (w) {   // start from the plan, so the scenario is a change to it
+      mechSel.value = w.promo_mechanic || "";
+      if (w.promo_depth) depth.value = String(Math.min(50, Math.max(5, Math.round(20 * w.promo_depth) * 5)));
+      syncDepth(); $("#wi-out").innerHTML = "";
+    }
   };
   $("#wi-week").addEventListener("change", showPlan);
   $("#wi-run").addEventListener("click", async () => {

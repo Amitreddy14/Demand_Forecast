@@ -72,7 +72,7 @@ def build_tools(store: ForecastStore, scenarios=None) -> dict[str, Tool]:
         g = (d.groupby(["sku_id", "dept_id"], observed=True, as_index=False)
              .agg(next_12_weeks_units=("forecast", "sum")).sort_values("next_12_weeks_units", ascending=False))
         return {"store_id": s, "matches": int(len(g)),
-                "products": records(g.head(max(1, min(int(limit), 20))), ["sku_id", "dept_id", "next_12_weeks_units"])}
+                "products": records(g.head(max(1, min(int(limit), 20))), ["sku_id", "dept_id", "next_12_weeks_units"], 1)}
 
     def get_forecast(store_id, sku_id):
         s, k = _store(store, store_id), _sku(sku_id)
@@ -81,7 +81,7 @@ def build_tools(store: ForecastStore, scenarios=None) -> dict[str, Tool]:
         except NotFound:
             raise ToolError(f"no forecast for {k} at {s}; check the id with find_products") from None
         rows = records(d, ["horizon", "week_start", "promo_mechanic", "promo_depth", "forecast", "lo80", "hi80",
-                           "recommended_order", "actual_units"])
+                           "recommended_order", "actual_units"], 1)
         for r in rows:
             r["weeks_ahead"] = r.pop("horizon")
             r["promotion"] = MECH.get(r.pop("promo_mechanic") or "", None)
@@ -97,7 +97,7 @@ def build_tools(store: ForecastStore, scenarios=None) -> dict[str, Tool]:
         n = max(1, min(int(top_n), 25))
         return {"store_id": s, "weeks_ahead": h, "week_start": str(d["week_start"].iloc[0]) if len(d) else None,
                 "products": int(len(d)), "total_recommended_units": int(d["recommended_order"].sum()),
-                "top": records(d.head(n), ["sku_id", "dept_id", "promo_mechanic", "forecast", "lo80", "hi80", "recommended_order"])}
+                "top": records(d.head(n), ["sku_id", "dept_id", "promo_mechanic", "forecast", "lo80", "hi80", "recommended_order"], 1)}
 
     def get_accuracy(store_id=None, category_id=None):
         s = _store(store, store_id) if store_id else None
@@ -108,9 +108,11 @@ def build_tools(store: ForecastStore, scenarios=None) -> dict[str, Tool]:
                   "bias_promo_weeks_status": kpi.bias(k.get("bias_promo_weeks")),
                   "coverage_80_status": kpi.coverage80(k.get("coverage_80")),
                   "improvement_status": kpi.improvement(k.get("improvement_over_current_rule"))}
+        pct = {f"{key}_pct": round(100 * v, 1) for key, v in k.items()
+               if key not in ("rows_scored", "max_horizon_weeks") and isinstance(v, float)}
         return {"store_id": s or "all stores", "category_id": category_id or "all categories",
-                "scored_on": "forecasts made 1-4 weeks ahead, weeks with known sales", **k,
-                **{key: v for key, v in status.items() if v}}
+                "scored_on": "forecasts made 1-4 weeks ahead, weeks with known sales", "rows_scored": k.get("rows_scored"),
+                **pct, **{key: v for key, v in status.items() if v}}
 
     def run_promotion_scenario(store_id, sku_id, weeks_ahead, promotion, discount_pct=0):
         if scenarios is None or getattr(scenarios, "state", None) != "ready":
@@ -133,9 +135,9 @@ def build_tools(store: ForecastStore, scenarios=None) -> dict[str, Tool]:
         out = {"store_id": s, "sku_id": k, "weeks_ahead": h, "tested": f"{MECH.get(mech, 'no promotion')}"
                + (f" {round(depth * 100)}% off" if depth else ""), "results": []}
         for w in r["weeks"]:
-            out["results"].append({"week": w["role"], "as_planned_units": w["as_planned"]["forecast"],
+            out["results"].append({"week": w["role"], "as_planned_units": round(w["as_planned"]["forecast"], 1),
                                    "as_planned_promotion": MECH.get(w["as_planned"]["promo_mechanic"] or "", "none"),
-                                   "with_scenario_units": w["with_scenario"]["forecast"],
+                                   "with_scenario_units": round(w["with_scenario"]["forecast"], 1),
                                    "change_pct": w["change_pct"],
                                    "order_as_planned": w["as_planned"]["recommended_order"],
                                    "order_with_scenario": w["with_scenario"]["recommended_order"]})

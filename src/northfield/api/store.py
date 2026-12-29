@@ -39,7 +39,7 @@ def _release_memory() -> None:
         pass
 
 
-def records(df: pd.DataFrame, cols: list[str]) -> list[dict]:
+def records(df: pd.DataFrame, cols: list[str], digits: int = 2) -> list[dict]:
     """Rows as JSON-ready dicts: categoricals as str, missing values as None, floats rounded."""
     out = df[cols].astype({c: object for c in cols if isinstance(df[c].dtype, pd.CategoricalDtype)})
     out = out.astype(object).where(out.notna(), None)
@@ -47,7 +47,7 @@ def records(df: pd.DataFrame, cols: list[str]) -> list[dict]:
     for r in rows:
         for k, v in r.items():
             if isinstance(v, (float, np.floating)):
-                r[k] = round(float(v), 2)
+                r[k] = round(float(v), digits)
             elif isinstance(v, np.integer):
                 r[k] = int(v)
     return rows
