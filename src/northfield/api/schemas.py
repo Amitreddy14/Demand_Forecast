@@ -74,3 +74,14 @@ class ErrorBody(BaseModel):
 class ErrorResponse(BaseModel):
     """Every error the API raises itself has this shape."""
     error: ErrorBody
+
+
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class AgentRequest(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"example": {"messages": [
+        {"role": "user", "content": "How much FOODS_3_090 should CA_1 order next week?"}]}})
+    messages: list[ChatMessage] = Field(min_length=1, max_length=30)

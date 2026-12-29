@@ -36,7 +36,13 @@ class FakeEngine:
         from northfield.serving.forecaster import ForecastError
         if sc.store_id != "CA_1":
             raise ForecastError("unknown product-store")
-        return {"sku_id": sc.sku_id, "store_id": sc.store_id, "weeks": [{"change_pct": 25.0}]}
+        plan = {"target_week": sc.target_week, "promo_mechanic": None, "promo_depth": 0.0, "forecast": 40.0,
+                "lo80": 24.0, "hi80": 56.0, "recommended_order": 56}
+        test = plan | {"promo_mechanic": sc.mechanic, "promo_depth": sc.depth, "forecast": 50.0, "hi80": 70.0,
+                       "recommended_order": 70}
+        return {"sku_id": sc.sku_id, "store_id": sc.store_id, "weeks": [
+            {"target_week": sc.target_week, "role": "scenario week", "as_planned": plan, "with_scenario": test,
+             "change_units": 10.0, "change_pct": 25.0, "order_change_units": 14}]}
 
 
 def make_client(api_key=None, scenario_state="ready"):

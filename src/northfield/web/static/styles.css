@@ -78,6 +78,7 @@ tr.promo td { background: #fbfaf2; }
 .msg.user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
 .msg.assistant { align-self: flex-start; background: #fff; border: 1px solid var(--line); border-bottom-left-radius: 4px; }
 .msg .tools { font-size: 11px; color: var(--ink-3); margin-top: 6px; }
+.msg .tools.warn { color: var(--warn); background: var(--warn-soft); padding: 4px 8px; border-radius: 6px; }
 .chat-form { display: flex; gap: 8px; padding-top: 10px; } .chat-form input { flex: 1; }
 .suggest { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .suggest button { font-size: 12px; padding: 5px 10px; border-radius: 999px; }

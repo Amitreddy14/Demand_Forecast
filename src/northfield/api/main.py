@@ -29,7 +29,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.security import APIKeyHeader
 
-from northfield.api.schemas import ErrorResponse, OrdersPage, ScenarioRequest, SeriesForecast
+from northfield.api.schemas import AgentRequest, ErrorResponse, OrdersPage, ScenarioRequest, SeriesForecast
 from northfield.api.settings import Settings
 from northfield.api.store import ForecastStore, NotFound, records
 
@@ -71,8 +71,19 @@ class ScenarioLoader:
             log.exception("scenario engine failed to load")
 
 
+def build_agent(settings: Settings, store: ForecastStore, scenarios: ScenarioLoader, client=None):
+    """The planner assistant, or None when no LLM is configured (e.g. the lite Render host)."""
+    if not settings.llm_url:
+        return None
+    from northfield.agent.loop import PlannerAgent
+    from northfield.agent.tools import build_tools
+    starts = [str(store.df.loc[store.df["target_week"] == w, "week_start"].iloc[0]) for w in store.weeks]
+    return PlannerAgent(build_tools(store, scenarios), settings.llm_url, settings.llm_model, store.stores, starts,
+                        client=client, reasoning_effort=settings.llm_reasoning)
+
+
 def create_app(settings: Settings | None = None, store: ForecastStore | None = None,
-               scenarios: ScenarioLoader | None = None) -> FastAPI:
+               scenarios: ScenarioLoader | None = None, llm_client=None) -> FastAPI:
     settings = settings or Settings.from_env()
 
     @asynccontextmanager
@@ -81,6 +92,9 @@ def create_app(settings: Settings | None = None, store: ForecastStore | None = N
         app.state.scenarios = scenarios or ScenarioLoader(settings, app.state.store.run["origin_week"])
         if scenarios is None:
             app.state.scenarios.start()
+        app.state.agent = build_agent(settings, app.state.store, app.state.scenarios, llm_client)
+        if app.state.agent is not None and llm_client is None:      # load the model before the first question
+            threading.Thread(target=app.state.agent.warm_up, name="llm-warm-up", daemon=True).start()
         log.info(json.dumps({"event": "api_started", "rows": len(app.state.store.df),
                              "model_version": app.state.store.run["model_version"],
                              "auth": settings.api_key is not None}))
@@ -130,7 +144,8 @@ def create_app(settings: Settings | None = None, store: ForecastStore | None = N
     def health(request: Request):
         st, sc = request.app.state.store, request.app.state.scenarios
         return {"status": "ok", "model_version": st.run["model_version"], "origin_week": st.run["origin_week"],
-                "forecast_rows": len(st.df), "scenarios": sc.state, **({"scenario_error": sc.error} if sc.error else {})}
+                "forecast_rows": len(st.df), "scenarios": sc.state,
+                "assistant": f"configured ({settings.llm_model})" if request.app.state.agent else "disabled", **({"scenario_error": sc.error} if sc.error else {})}
 
     v1 = [Depends(require_key)]
     E401 = {401: {"model": ErrorResponse, "description": "missing or wrong X-API-Key"}}
@@ -216,6 +231,23 @@ def create_app(settings: Settings | None = None, store: ForecastStore | None = N
             return sc.engine.run(Scenario(req.sku_id, req.store_id, req.target_week, req.mechanic, req.depth))
         except ForecastError as e:
             raise ApiError(422, "invalid_scenario", str(e)) from None
+
+    @app.post("/v1/agent/chat", tags=["assistant"], dependencies=v1, responses=E401 | {
+        404: {"model": ErrorResponse, "description": "no language model configured on this server"},
+        503: {"model": ErrorResponse, "description": "the language model is not reachable"}})
+    def agent_chat(req: AgentRequest, request: Request):
+        """Planner assistant: answers questions by calling read-only forecast tools (an LLM with tool calling).
+        Every number in the reply is checked against the tool results; see `grounding`."""
+        agent = request.app.state.agent
+        if agent is None:
+            raise ApiError(404, "assistant_disabled", "the planner assistant is not enabled on this server")
+        from northfield.agent.loop import AgentUnavailable
+        try:
+            return agent.chat([m.model_dump() for m in req.messages])
+        except AgentUnavailable as e:
+            raise ApiError(503, "assistant_unavailable", str(e)) from None
+        except ValueError as e:
+            raise ApiError(422, "invalid_conversation", str(e)) from None
 
     static = Path(__file__).resolve().parents[1] / "web" / "static"
     if static.exists():          # the data science web app; its data calls go through /v1 with the key

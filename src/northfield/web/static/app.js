@@ -95,8 +95,8 @@ async function pollHealth() {
   try {
     const h = await (await fetch("/health")).json(); state.health = h;
     const s = $("#status");
-    s.className = "status " + (h.scenarios === "ready" ? "ok" : h.scenarios === "loading" ? "wait" : "bad");
-    $("#status-text").textContent = h.scenarios === "ready" ? "online · what-if ready" : h.scenarios === "loading" ? "online · what-if loading" : `online · what-if ${h.scenarios}`;
+    s.className = "status " + (h.scenarios === "ready" || h.scenarios === "disabled" ? "ok" : h.scenarios === "loading" ? "wait" : "bad");
+    $("#status-text").textContent = (h.scenarios === "ready" ? "online · what-if ready" : h.scenarios === "loading" ? "online · what-if loading" : h.scenarios === "disabled" ? "online · lite mode (no what-if)" : `online · what-if ${h.scenarios}`) + (h.assistant && h.assistant !== "disabled" ? " · assistant on" : "");
     $("#version").textContent = h.model_version;
   } catch { $("#status").className = "status bad"; $("#status-text").textContent = "offline"; }
 }
@@ -309,7 +309,17 @@ async function assistant(el) {
   state.chat = state.chat || [];
   const log = $("#chat-log");
   const render = () => {
-    log.innerHTML = state.chat.length ? state.chat.map((m) => `<div class="msg ${m.role}">${esc(m.content)}${m.tools?.length ? `<div class="tools">Used: ${esc(m.tools.join(", "))}</div>` : ""}</div>`).join("") : '<div class="empty">Ask a question to start.</div>';
+    const meta = (m) => {
+      if (m.role !== "assistant" || !m.tools) return "";
+      const g = m.grounding, parts = [];
+      if (m.tools.length) parts.push(`Data used: ${m.tools.join(", ")}`);
+      if (g && g.numbers_checked) parts.push(g.unverified.length ? `Check: ${g.verified} of ${g.numbers_checked} numbers match the data (not found: ${g.unverified.join(", ")})` : `Check: all ${g.numbers_checked} numbers match the data`);
+      if (g && g.self_corrected) parts.push("self-corrected");
+      if (m.ms) parts.push(`${(m.ms / 1000).toFixed(1)} s`);
+      const warn = g && g.unverified && g.unverified.length;
+      return parts.length ? `<div class="tools${warn ? " warn" : ""}">${esc(parts.join(" · "))}</div>` : "";
+    };
+    log.innerHTML = state.chat.length ? state.chat.map((m) => `<div class="msg ${m.role}">${esc(m.content)}${meta(m)}</div>`).join("") : '<div class="empty">Ask a question to start.</div>';
     log.scrollTop = log.scrollHeight;
   };
   const send = async (text) => {
@@ -319,7 +329,7 @@ async function assistant(el) {
     const thinking = document.createElement("div"); thinking.className = "msg assistant"; thinking.textContent = "Thinking…"; log.appendChild(thinking);
     try {
       const r = await api("/v1/agent/chat", { method: "POST", body: JSON.stringify({ messages: state.chat.map(({ role, content }) => ({ role, content })) }) });
-      state.chat.push({ role: "assistant", content: r.reply, tools: (r.tool_calls || []).map((t) => t.name) });
+      state.chat.push({ role: "assistant", content: r.reply, tools: [...new Set((r.tool_calls || []).filter((t) => t.ok).map((t) => t.name.replace(/_/g, " ")))], grounding: r.grounding, ms: r.ms });
     } catch (e) {
       state.chat.push({ role: "assistant", content: e.status === 404 || e.status === 503 ? "The assistant is not running on this server. It runs on the full deployment with the local LLM." : `Sorry, that failed: ${e.message}` });
     } finally { btn.disabled = false; render(); }
