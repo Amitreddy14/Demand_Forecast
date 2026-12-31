@@ -114,6 +114,13 @@ def test_products_search(client):
     assert body["matches"] == 1 and body["products"][0]["sku_id"] == "FOODS_3_090"
 
 
+def test_products_by_department(client):
+    body = client.get("/v1/products", params={"store_id": "CA_1", "dept_id": "FOODS_3", "limit": 1000}).json()
+    assert body["matches"] >= 1 and all(p["dept_id"] == "FOODS_3" for p in body["products"])
+    vols = [p["next_12_weeks_forecast"] for p in body["products"]]
+    assert vols == sorted(vols, reverse=True)          # biggest sellers first
+
+
 def test_scenario_validation_and_errors(client):
     ok = {"sku_id": "FOODS_3_090", "store_id": "CA_1", "target_week": 11607, "mechanic": "TPR", "depth": 0.2}
     assert client.post("/v1/scenarios", json=ok).status_code == 200

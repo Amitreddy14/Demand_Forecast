@@ -167,10 +167,11 @@ def create_app(settings: Settings | None = None, store: ForecastStore | None = N
 
     @app.get("/v1/products", tags=["lookup"], dependencies=v1, responses=E401 | E404)
     def products(store_id: str, q: str = Query(default="", max_length=40, description="part of the product id"),
-                 category_id: str | None = None, limit: int = Query(default=20, ge=1, le=200),
+                 category_id: str | None = None, dept_id: str | None = None,
+                 limit: int = Query(default=20, ge=1, le=1000),
                  store: ForecastStore = Depends(get_store)):
-        """Find products at a store, for example q=FOODS_3_09."""
-        d = not_found(store.filter, store_id=store_id, category_id=category_id, sku_contains=q or None)
+        """Find products at a store, for example q=FOODS_3_09, or list a department (dept_id=FOODS_3) by forecast volume."""
+        d = not_found(store.filter, store_id=store_id, category_id=category_id, dept_id=dept_id, sku_contains=q or None)
         g = (d.groupby(["sku_id", "dept_id", "category_id"], as_index=False, observed=True)
              .agg(next_12_weeks_forecast=("forecast", "sum")).sort_values("next_12_weeks_forecast", ascending=False))
         return {"store_id": store_id, "matches": int(len(g)),

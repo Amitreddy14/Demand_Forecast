@@ -4,43 +4,45 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Northfield Forecasting</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f6feb'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='18' font-weight='700' fill='white' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3' y='14' width='4' height='7' rx='1' fill='%23171717'/%3E%3Crect x='10' y='9' width='4' height='12' rx='1' fill='%23171717'/%3E%3Crect x='17' y='4' width='4' height='17' rx='1' fill='%230f766e'/%3E%3C/svg%3E">
+<link rel="preload" href="vendor/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
+<script src="vendor/icons.js" defer></script>
 <script src="vendor/plotly-2.35.2.min.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
 <div id="login" class="login hidden">
   <form id="login-form" class="login-card">
-    <div class="brand-mark">N</div>
-    <h1>Northfield Forecasting</h1>
-    <p class="muted">Promotion-aware demand forecasts for 10 stores and ~30,000 products.</p>
+    <div class="wordmark"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="14" width="4" height="7" rx="1" fill="#171717"/><rect x="10" y="9" width="4" height="12" rx="1" fill="#171717"/><rect x="17" y="4" width="4" height="17" rx="1" fill="#0f766e"/></svg><div><strong>Northfield</strong><span>Demand forecasting</span></div></div>
+    <h1>Sign in</h1>
+    <p class="muted">Weekly demand forecasts and order quantities for 10 stores and 3,049 products.</p>
     <label for="key">Access key</label>
-    <input id="key" type="password" autocomplete="current-password" placeholder="Paste the API key" required>
+    <input id="key" type="password" autocomplete="current-password" placeholder="API key" required>
     <p id="login-error" class="error" aria-live="polite"></p>
     <button type="submit" class="primary">Sign in</button>
-    <p class="muted small">The key is kept only for this browser tab.</p>
+    <p class="small">The key is kept only for this browser tab</p>
   </form>
 </div>
 
 <div id="shell" class="shell hidden">
   <aside class="sidebar">
-    <div class="brand"><div class="brand-mark">N</div><div><strong>Northfield</strong><span>Demand forecasting</span></div></div>
+    <div class="wordmark"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="14" width="4" height="7" rx="1" fill="#171717"/><rect x="10" y="9" width="4" height="12" rx="1" fill="#171717"/><rect x="17" y="4" width="4" height="17" rx="1" fill="#0f766e"/></svg><div><strong>Northfield</strong><span>Demand forecasting</span></div></div>
     <nav id="nav">
-      <a href="#/overview" data-page="overview">Overview</a>
-      <a href="#/forecast" data-page="forecast">Forecast explorer</a>
-      <a href="#/whatif" data-page="whatif">What-if promotions</a>
-      <a href="#/orders" data-page="orders">Orders</a>
-      <a href="#/assistant" data-page="assistant">Planner assistant</a>
+      <a href="#/overview" data-page="overview" data-icon="layout-dashboard">Overview</a>
+      <a href="#/forecast" data-page="forecast" data-icon="line-chart">Forecast explorer</a>
+      <a href="#/whatif" data-page="whatif" data-icon="sliders-horizontal">What-if promotions</a>
+      <a href="#/orders" data-page="orders" data-icon="clipboard-list">Orders</a>
+      <a href="#/assistant" data-page="assistant" data-icon="message-square">Planner assistant</a>
       <div class="nav-section">Evidence</div>
-      <a href="#/model" data-page="model">Model and validation</a>
-      <a href="#/eda" data-page="eda">Data insights (EDA)</a>
+      <a href="#/model" data-page="model" data-icon="shield-check">Model and validation</a>
+      <a href="#/eda" data-page="eda" data-icon="bar-chart-3">Data insights</a>
     </nav>
     <div class="sidebar-foot">
-      <div id="status" class="status"><span class="dot"></span><span id="status-text">connecting</span></div>
-      <div id="version" class="muted small"></div>
-      <a href="/docs" target="_blank" rel="noopener" class="small">API docs</a>
-      <button id="signout" class="link small" type="button">Sign out</button>
+      <div id="status" class="live"><span class="dot"></span><span id="status-text">Connecting</span></div>
+      <div id="version"></div>
+      <a href="/docs" target="_blank" rel="noopener" data-icon="book-open">API docs</a>
+      <button id="signout" class="link" type="button" data-icon="log-out">Sign out</button>
     </div>
   </aside>
   <main id="page" class="page" tabindex="-1"></main>

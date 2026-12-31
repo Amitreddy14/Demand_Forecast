@@ -20,6 +20,9 @@ Code: `src/northfield/web/static/{index.html,app.js,styles.css}`, `scripts/build
 | Audited results | `report.json` built by `scripts/build_web_assets.py` from `reports/model/lgbm_v4_final/` | The app never retypes a number from a document. |
 | Status colours | Green / amber / red from the KPI document's thresholds, always with a text label | Same bands as the assistant (`northfield/kpi.py`) and the Power BI KPI document; a label means colour is never the only signal. |
 | Sign-in | Access key kept for the browser tab only (`sessionStorage`) | Closing the tab signs out; nothing is stored on the computer. |
+| Visual system (revised 31 Dec after mentor review) | Graphite neutrals, one teal accent for the model, amber price tags for promotion weeks; IBM Plex Sans and Plex Mono (figures, codes) and Lucide icons, all shipped in `vendor/` | Review said the first version looked generic. Colour now carries meaning only: teal = the model, grey = the planner rule and the plan, black = actual sales, amber = a promotion. Status is a dot plus a word (on target, watch, off target). |
+| Product picker | Store → category → department → product, the product list ranked by its 12-week forecast with a search box (`/v1/products?dept_id=`) | M5 products have codes, not names, so a planner narrows down by department and finds a product by how much it sells, instead of typing a code they do not know. |
+| Charts and report figures | Every chart has an expand button; report figures open full size with previous / next and Esc | The evidence pages had many small charts that were unreadable without zooming. |
 
 ## 2. Pages
 
@@ -27,8 +30,8 @@ Code: `src/northfield/web/static/{index.html,app.js,styles.css}`, `scripts/build
 |---|---|---|
 | Overview | Is the forecast working, and is it saving money? | KPI cards (accuracy vs planner rule, less error than the rule, bias, 80% / 90% coverage, order cost index, units to order next week); weekly forecast vs actual vs rule; accuracy by store with status. Filters: store, category, horizon (1–4 or 1–12 weeks ahead). |
 | Forecast explorer | What will this product sell, and how sure are we? | 12-week forecast with 80% and 90% bands, actual sales, planner rule, promotion weeks highlighted; week-by-week table with recommended orders. |
-| What-if promotions | What would a different promotion do? | Starts from the planned promotion; change type and discount, the model re-scores live (about 90 ms) for the scenario week and the week after. |
-| Orders | What should this store order this week? | Recommended orders (top of the 80% range), largest first, paged; CSV download. |
+| What-if promotions | What would a different promotion do? | Starts from the planned promotion; change type and discount, the model re-scores live (about 90 ms) for the scenario week and the week after. The result is one sentence in plain words, the changes in figures, the 12 weeks as planned (grey) against the scenario (teal) with the changed weeks marked, and a side-by-side table. |
+| Orders | What should this store order this week? | Recommended orders (top of the 80% range), largest first, paged, with the 80% range drawn in each row and a bar for order size; filters by category and department; CSV download. |
 | Planner assistant | (plain-English questions) | Chat with the agent of docs/10 §4; each answer shows the data it used, how many of its numbers were verified, and its time. |
 | Model and validation | How good is the model, and is the evidence sound? | Test metrics vs 6 baselines, error by horizon, category and store, accuracy by level, ordering cost by policy, feature importance, weak segments, calibration and lost-sales checks, 6 report charts. |
 | Data insights | What drives demand here? | EDA headlines (stock-outs 10.3%, lost demand 7.2%, −11% post-promotion dip) and 6 EDA charts. |
