@@ -36,6 +36,19 @@ from northfield.api.store import ForecastStore, NotFound, records
 log = logging.getLogger("northfield.api")
 
 
+
+class NoCacheStatic(StaticFiles):
+    """The web app's files, served so a browser always checks for a newer version.
+
+    Without a Cache-Control header browsers guess how long to keep a file, so after a deploy one
+    browser can mix the new page with an old stylesheet and script. "no-cache" means "ask every time":
+    an unchanged file costs a 304 with no body, so it stays fast."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
 class ApiError(Exception):
     def __init__(self, status: int, code: str, message: str):
         self.status, self.code, self.message = status, code, message
@@ -252,7 +265,7 @@ def create_app(settings: Settings | None = None, store: ForecastStore | None = N
 
     static = Path(__file__).resolve().parents[1] / "web" / "static"
     if static.exists():          # the data science web app; its data calls go through /v1 with the key
-        app.mount("/app", StaticFiles(directory=static, html=True), name="app")
+        app.mount("/app", NoCacheStatic(directory=static, html=True), name="app")
     return app
 
 

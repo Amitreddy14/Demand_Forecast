@@ -152,3 +152,10 @@ def test_aggregate_sums_points_not_ranges(client):
 def test_web_app_is_served(client):
     r = client.get("/app/")
     assert r.status_code == 200 and "Northfield" in r.text
+
+
+def test_web_app_files_are_revalidated(client):
+    # after a deploy a browser must not mix a new page with an old cached stylesheet or script
+    for path in ("/app/", "/app/styles.css", "/app/app.js"):
+        r = client.get(path)
+        assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
